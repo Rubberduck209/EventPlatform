@@ -61,6 +61,7 @@ import urllib.request
 import urllib.parse
 
 BOOKING_SERVICE_URL = os.getenv("BOOKING_SERVICE_URL", "http://localhost:8003").rstrip("/")
+INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "")
 
 
 def notify_booking_service(booking_id: int, status: str) -> bool:
@@ -73,6 +74,8 @@ def notify_booking_service(booking_id: int, status: str) -> bool:
         return False
     raw_base = os.getenv("BOOKING_SERVICE_URL", "http://localhost:8003").rstrip("/")
     clean_base = raw_base.replace("/api/v1", "").rstrip("/") or "http://localhost:8003"
+    internal_key = os.getenv("INTERNAL_API_KEY", INTERNAL_API_KEY)
+    req_headers = {"x-internal-key": internal_key}
 
     candidate_endpoints = [
         f"{clean_base}/bookings/{booking_id}/status",
@@ -86,7 +89,7 @@ def notify_booking_service(booking_id: int, status: str) -> bool:
         for endpoint in candidate_endpoints:
             try:
                 with httpx.Client(timeout=6.0) as client:
-                    resp = client.put(endpoint, params={"status": status})
+                    resp = client.put(endpoint, params={"status": status}, headers=req_headers)
                     if resp.status_code in (200, 201):
                         return True
                     if resp.status_code == 409 and status in resp.text:
@@ -100,7 +103,12 @@ def notify_booking_service(booking_id: int, status: str) -> bool:
     for endpoint in candidate_endpoints:
         try:
             url = f"{endpoint}?status={status}"
-            req = urllib.request.Request(url, data=b"", headers={"Content-Length": "0"}, method="PUT")
+            req = urllib.request.Request(
+                url,
+                data=b"",
+                headers={"Content-Length": "0", "x-internal-key": internal_key},
+                method="PUT",
+            )
             with urllib.request.urlopen(req, timeout=5) as resp:
                 if resp.status in (200, 201):
                     return True
@@ -659,15 +667,38 @@ def refund_payments_by_event(
     db: Session = Depends(get_db),
 ):
     """
-    Tự động hoàn tiền 100% hàng loạt cho các giao dịch đã thanh toán (`SUCCESS`) khi Sự kiện bị hủy.
+    Tự động hoàn tiền 100% hàng loạt cho các giao dịch đã thanh toán (`SUCCESS`) của sự kiện `event_id` khi Sự kiện bị hủy.
     Lưu lịch sử hoàn tiền và gửi thông báo hoàn tiền qua `mail.py`.
     """
-    payments = (
-        db.query(Payment)
-        .options(joinedload(Payment.refunds))
-        .filter(Payment.status == PaymentStatus.SUCCESS)
-        .all()
-    )
+    raw_base = os.getenv("BOOKING_SERVICE_URL", "http://localhost:8003").rstrip("/")
+    clean_base = raw_base.replace("/api/v1", "").rstrip("/") or "http://localhost:8003"
+    event_booking_ids: Optional[set[int]] = None
+    try:
+        req = urllib.request.Request(f"{clean_base}/bookings/events/{event_id}", method="GET")
+        with urllib.request.urlopen(req, timeout=4) as resp:
+            if resp.status == 200:
+                bookings_data = json.loads(resp.read().decode("utf-8"))
+                if isinstance(bookings_data, list):
+                    event_booking_ids = {
+                        int(b["booking_id"])
+                        for b in bookings_data
+                        if isinstance(b, dict) and b.get("booking_id") is not None
+                    }
+    except Exception:
+        event_booking_ids = None
+
+    query = db.query(Payment).options(joinedload(Payment.refunds)).filter(Payment.status == PaymentStatus.SUCCESS)
+    if event_booking_ids is not None:
+        if not event_booking_ids:
+            return {
+                "event_id": event_id,
+                "refunded_transactions": 0,
+                "total_refunded_amount": 0.0,
+                "message": "Không có giao dịch thanh toán nào của sự kiện này cần hoàn tiền.",
+            }
+        query = query.filter(Payment.booking_id.in_(event_booking_ids))
+
+    payments = query.all()
     now = datetime.utcnow()
     refunded_count = 0
     total_refunded_amount = Decimal("0.00")

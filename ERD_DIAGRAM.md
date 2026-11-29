@@ -178,13 +178,13 @@ erDiagram
     }
 
     IDEMPOTENCY_RECORDS {
-        bigint id PK
-        varchar idempotency_key UK
+        varchar idempotency_key PK
         varchar handler_name
         varchar request_hash
         json response_body
         enum status "IN_PROGRESS | COMPLETED | FAILED"
         datetime expires_at
+        datetime created_at
     }
 
     %% ==================== 5. TICKET SERVICE (ticket_db - Port 8005) ====================
@@ -281,12 +281,14 @@ erDiagram
     }
 
     %% ========================================================================
-    %% A. QUAN HỆ KHÓA NGOẠI VẬT LÝ NỘI BỘ (SOLID LINES: ||--o{)
+    %% QUAN HỆ KHÓA NGOẠI TRONG CÙNG DATABASE (GIÚP CÁC BẢNG CÙNG DB NẰM SÁT NHAU)
     %% ========================================================================
+    %% 1. Cụm identity_db (3 bảng nằm sát nhau)
     USERS ||--o| ORGANIZER_PROFILES : "FK user_id"
     USERS ||--o{ USERS : "FK created_by_organizer_id"
     USERS ||--o{ EVENT_STAFF_ASSIGNMENTS : "FK staff_user_id"
 
+    %% 2. Cụm event_db (6 bảng nằm sát nhau)
     EVENT_CATEGORIES ||--o{ EVENTS : "FK category_id"
     EVENTS ||--o{ EVENT_ZONES : "FK event_id"
     EVENT_ZONES ||--o{ SEATS : "FK zone_id"
@@ -294,39 +296,25 @@ erDiagram
     EVENT_ZONES ||--o{ TICKET_TYPES : "FK zone_id"
     TICKET_TYPES ||--o{ TICKET_PRICING_RULES : "FK ticket_type_id"
 
+    %% 3. Cụm booking_db (4 bảng nằm sát nhau)
     BOOKINGS ||--o{ BOOKING_ITEMS : "FK booking_id"
     BOOKINGS ||--o{ SEAT_RESERVATIONS : "FK booking_id"
+    BOOKING_ITEMS }o..|| TICKET_INVENTORY : "cùng event_id & ticket_type_id"
 
+    %% 4. Cụm payment_db (3 bảng nằm sát nhau)
     PAYMENTS ||--o{ PAYMENT_REFUNDS : "FK payment_id"
     PAYMENTS ||--o| IDEMPOTENCY_RECORDS : "idempotency_key"
 
+    %% 5. Cụm ticket_db (3 bảng nằm sát nhau)
     TICKETS ||--o{ CHECKIN_LOGS : "FK ticket_id"
     TICKETS ||--o{ TICKET_TRANSFERS : "FK ticket_id"
 
+    %% 6. Cụm notification_db (2 bảng nằm sát nhau)
     NOTIFICATION_TEMPLATES ||--o{ NOTIFICATIONS : "FK template_code"
 
+    %% 7. Cụm reporting_db (3 bảng nằm sát nhau)
     EVENT_SALES_SUMMARIES ||--o{ DAILY_SALES_STATS : "FK event_id"
     EVENT_SALES_SUMMARIES ||--o| SETTLEMENT_REPORTS : "FK event_id"
-
-    %% ========================================================================
-    %% B. TƯƠNG TÁC THAM CHIẾU LOGIC QUA FASTAPI GIỮA CÁC SERVICE (DASHED: ||..o{)
-    %% ========================================================================
-    USERS ||..o{ EVENTS : "FastAPI JWT sub + POST /api/v1/auth/login (verify cancel)"
-    EVENTS ||..o{ EVENT_STAFF_ASSIGNMENTS : "FastAPI POST /api/v1/staff/assign (event_id)"
-    USERS ||..o{ BOOKINGS : "FastAPI POST /bookings/hold (user_id)"
-    EVENTS ||..o{ BOOKINGS : "FastAPI POST /api/v1/events/{id}/validate-purchase"
-    TICKET_TYPES ||..o{ BOOKING_ITEMS : "FastAPI validate-purchase -> unit_price"
-    TICKET_TYPES ||..o| TICKET_INVENTORY : "FastAPI sync total_quantity"
-    SEATS ||..o{ SEAT_RESERVATIONS : "FastAPI GET /bookings/events/{id}/seat-status"
-    BOOKINGS ||..o{ PAYMENTS : "FastAPI PUT /bookings/{id}/status?status=CONFIRMED"
-    PAYMENT_REFUNDS ||..o| BOOKINGS : "FastAPI PUT /bookings/{id}/status?status=CANCELLED"
-    EVENTS ||..o{ PAYMENT_REFUNDS : "FastAPI POST /api/v1/payments/refund-by-event/{id}"
-    BOOKINGS ||..o{ TICKETS : "FastAPI POST /tickets/issue [x-internal-key]"
-    BOOKINGS ||..o{ TICKETS : "FastAPI POST /tickets/{code}/cancel [x-internal-key]"
-    USERS ||..o{ TICKETS : "FastAPI GET /users/{id}/tickets & POST /transfer"
-    USERS ||..o{ CHECKIN_LOGS : "FastAPI POST /tickets/check-in (staff_id)"
-    USERS ||..o{ NOTIFICATIONS : "FastAPI Event Hook -> POST /notifications/send"
-    EVENTS ||..o| EVENT_SALES_SUMMARIES : "FastAPI Sync Sales & Check-in Metrics"
 ```
 
 ---

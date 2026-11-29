@@ -12,9 +12,11 @@ if sys.platform == "win32":
 
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
+import os
+import secrets
 import time
 from typing import List, Optional
-from fastapi import Depends, FastAPI, HTTPException, Query, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
 from fastapi.security import HTTPAuthorizationCredentials
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
@@ -794,8 +796,35 @@ def get_my_staff_assignments(
 
 
 # ==============================================================================
-# 4. INTERNAL SOA INTER-SERVICE ENDPOINTS (CHO TICKET SERVICE / EVENT SERVICE)
+# 4. INTERNAL SOA INTER-SERVICE ENDPOINTS (CHO TICKET SERVICE / EVENT SERVICE / BOOKING SERVICE)
 # ==============================================================================
+
+INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "")
+
+
+def require_internal_key(x_internal_key: str = Header(default="")):
+    if not INTERNAL_API_KEY or not secrets.compare_digest(
+        x_internal_key.encode("utf-8"), INTERNAL_API_KEY.encode("utf-8")
+    ):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Thiếu hoặc sai khóa nội bộ!")
+
+
+@app.get("/internal/users/{user_id}", dependencies=[Depends(require_internal_key)], tags=["Internal SOA"])
+@app.get("/api/v1/internal/users/{user_id}", dependencies=[Depends(require_internal_key)], tags=["Internal SOA"])
+def get_internal_user_info(user_id: int, db: Session = Depends(get_db)):
+    """Endpoint nội bộ (Service-to-Service) cho phép Booking/Ticket/Payment/Reporting lấy email và họ tên khách hàng."""
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy người dùng")
+    return {
+        "id": user.id,
+        "email": user.email,
+        "full_name": user.full_name,
+        "phone": user.phone,
+        "role": user.role.value,
+        "status": user.status.value,
+    }
+
 
 @app.get("/api/v1/internal/staff/verify", response_model=StaffVerifyResponse, tags=["Internal SOA"])
 def verify_staff_event_permission(

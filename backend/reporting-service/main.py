@@ -23,12 +23,82 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from database import Base, engine, get_db
+from database import Base, engine, get_db, SessionLocal
 from models import DailySalesStat, EventSalesSummary, SettlementReport
 from utils import now_vn
 
 load_dotenv()
 Base.metadata.create_all(bind=engine)
+
+
+def seed_initial_reporting_data():
+    """Khởi tạo dữ liệu tổng hợp doanh thu và đối soát mẫu cho `reporting_db` nếu đang trống."""
+    with SessionLocal() as db:
+        try:
+            if db.query(EventSalesSummary).count() == 0:
+                now = now_vn()
+                db.add_all([
+                    EventSalesSummary(
+                        event_id="1",
+                        organizer_id="6",
+                        total_seats_capacity=530,
+                        total_tickets_reserved=1,
+                        total_tickets_sold=3,
+                        total_tickets_checked_in=1,
+                        gross_revenue=Decimal("1100000.00"),
+                        total_refunded_amount=Decimal("300000.00"),
+                        net_revenue=Decimal("800000.00"),
+                        last_event_time=now,
+                        last_updated_at=now,
+                    ),
+                    EventSalesSummary(
+                        event_id="2",
+                        organizer_id="6",
+                        total_seats_capacity=30,
+                        total_tickets_reserved=0,
+                        total_tickets_sold=1,
+                        total_tickets_checked_in=0,
+                        gross_revenue=Decimal("50000.00"),
+                        total_refunded_amount=Decimal("0.00"),
+                        net_revenue=Decimal("50000.00"),
+                        last_event_time=now,
+                        last_updated_at=now,
+                    ),
+                ])
+                db.commit()
+            if db.query(SettlementReport).count() == 0:
+                now = now_vn()
+                db.add_all([
+                    SettlementReport(
+                        settlement_code="STL-1-TDTU27",
+                        event_id="1",
+                        organizer_id="6",
+                        gross_sales=Decimal("800000.00"),
+                        platform_fee_percent=Decimal("5.00"),
+                        platform_fee_amount=Decimal("40000.00"),
+                        payout_amount=Decimal("760000.00"),
+                        status="PENDING",
+                        created_at=now,
+                    ),
+                    SettlementReport(
+                        settlement_code="STL-4-ACOUSTIC26",
+                        event_id="4",
+                        organizer_id="6",
+                        gross_sales=Decimal("30000000.00"),
+                        platform_fee_percent=Decimal("5.00"),
+                        platform_fee_amount=Decimal("1500000.00"),
+                        payout_amount=Decimal("28500000.00"),
+                        status="TRANSFERRED",
+                        settled_at=now,
+                        created_at=now,
+                    ),
+                ])
+                db.commit()
+        except Exception:
+            db.rollback()
+
+
+seed_initial_reporting_data()
 
 PLATFORM_FEE_PERCENT = Decimal(os.getenv("PLATFORM_FEE_PERCENT", "5.0"))
 
@@ -139,10 +209,9 @@ def compute_event_metrics(db: Session, event_id: str) -> dict:
         str(
             safe_scalar(
                 db,
-                "SELECT COALESCE(SUM(p.amount), 0) "
+                "SELECT COALESCE(SUM(pr.refund_amount), 0) "
                 "FROM payment_db.payment_refunds pr "
-                "JOIN payment_db.payments p ON p.id = pr.payment_id "
-                "JOIN booking_db.bookings b ON b.id = p.booking_id "
+                "JOIN booking_db.bookings b ON b.id = pr.booking_id "
                 "WHERE b.event_id = :eid AND pr.status = 'SUCCESS'",
                 {"eid": event_id},
                 0,

@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Response
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -21,8 +22,54 @@ from utils import now_vn
 
 load_dotenv()
 Base.metadata.create_all(bind=engine)
+with engine.connect() as conn:
+    for ddl in (
+        "ALTER TABLE notifications ADD COLUMN dedupe_key VARCHAR(120) NULL UNIQUE AFTER id",
+        "ALTER TABLE notifications ADD COLUMN next_retry_at DATETIME NULL AFTER retry_count",
+        "ALTER TABLE notifications MODIFY COLUMN status VARCHAR(15) NOT NULL DEFAULT 'PENDING'",
+        "ALTER TABLE notifications MODIFY COLUMN recipient_user_id VARCHAR(50) NULL",
+        "ALTER TABLE notifications MODIFY COLUMN event_reference_id VARCHAR(50) NULL",
+    ):
+        try:
+            conn.execute(text(ddl))
+            conn.commit()
+        except Exception:
+            pass
 with SessionLocal() as session:
     seed_templates(session)
+    if session.query(Notification).count() == 0:
+        now = now_vn()
+        session.add_all([
+            Notification(
+                dedupe_key="BOOKING_HELD:101",
+                recipient_user_id="3",
+                recipient_destination="customer1@gmail.com",
+                channel="EMAIL",
+                template_code="BOOKING_HELD",
+                rendered_subject="[EventHub] Đơn #101 đang giữ chỗ, thanh toán trước 14:30",
+                rendered_content="<p>Xin chào <b>Nguyễn Văn An</b>, bạn đã giữ chỗ thành công cho <b>TDTU Music Festival 2027</b> (Ghế A01, Vé Đứng Fanzone x1 - 650.000 đ).</p>",
+                event_reference_id="101",
+                status="SENT",
+                retry_count=0,
+                sent_at=now,
+                created_at=now,
+            ),
+            Notification(
+                dedupe_key="TICKET_ISSUED:101",
+                recipient_user_id="3",
+                recipient_destination="customer1@gmail.com",
+                channel="EMAIL",
+                template_code="TICKET_ISSUED",
+                rendered_subject="[EventHub] Vé điện tử của bạn cho TDTU Music Festival 2027",
+                rendered_content="<p>Xin chào <b>Nguyễn Văn An</b>, vé điện tử QR (<b>TK-2027-AN-VIP01</b>, <b>TK-2027-AN-FAN01</b>) cho <b>TDTU Music Festival 2027</b> đã sẵn sàng.</p>",
+                event_reference_id="101",
+                status="SENT",
+                retry_count=0,
+                sent_at=now,
+                created_at=now,
+            ),
+        ])
+        session.commit()
 
 INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "")
 MAIL_FROM_NAME = os.getenv("MAIL_FROM_NAME", "EventHub")

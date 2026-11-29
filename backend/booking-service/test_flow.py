@@ -1,6 +1,11 @@
+import os
 import requests
+from dotenv import load_dotenv
 
+load_dotenv()
 BASE = "http://localhost:8003"
+KEY = os.getenv("INTERNAL_API_KEY", "")
+HEADERS = {"x-internal-key": KEY}
 passed = 0
 failed = 0
 
@@ -41,10 +46,10 @@ d = requests.get(f"{BASE}/bookings/{x}").json()
 check("Xem đơn: trạng thái", d["status"], "PENDING_PAYMENT")
 check("Xem đơn: số dòng vé", len(d["items"]), 2)
 
-check("Thanh toán thành công", requests.put(f"{BASE}/bookings/{x}/status", params={"status": "CONFIRMED"}).status_code, 200)
+check("Thanh toán thành công", requests.put(f"{BASE}/bookings/{x}/status", params={"status": "CONFIRMED"}, headers=HEADERS).status_code, 200)
 check("Sau thanh toán, ghế C01 chuyển sang 'sold'", "C01" in requests.get(f"{BASE}/bookings/events/E5/seat-status").json()["sold"], True)
 check("Sau thanh toán, vé đứng vẫn còn 48", available(), 48)
-check("Gọi thanh toán lần 2 (trùng)", requests.put(f"{BASE}/bookings/{x}/status", params={"status": "CONFIRMED"}).status_code, 409)
+check("Gọi thanh toán lần 2 (trùng)", requests.put(f"{BASE}/bookings/{x}/status", params={"status": "CONFIRMED"}, headers=HEADERS).status_code, 409)
 check("Hủy đơn đã thanh toán", requests.post(f"{BASE}/bookings/{x}/cancel", params={"user_id": "an"}).status_code, 409)
 
 print("\n--- Luồng 2: đặt rồi hủy ---")
@@ -59,7 +64,7 @@ check("Ghế C02 đặt lại được", hold("chi", [seat("C02")]).status_code,
 print("\n--- Luồng 3: Payment báo thanh toán thất bại ---")
 z = hold("dung", [seat("C03"), standing(1)]).json()["booking_id"]
 check("Giữ xong, vé đứng còn", available(), 47)
-check("Payment báo CANCELLED", requests.put(f"{BASE}/bookings/{z}/status", params={"status": "CANCELLED"}).status_code, 200)
+check("Payment báo CANCELLED", requests.put(f"{BASE}/bookings/{z}/status", params={"status": "CANCELLED"}, headers=HEADERS).status_code, 200)
 check("Vé đứng được trả lại", available(), 48)
 
 print("\n--- Danh sách đơn của an ---")

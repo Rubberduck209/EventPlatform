@@ -1,0 +1,347 @@
+<mxfile host="app.diagrams.net" modified="2026-11-29T04:52:00.000Z" agent="Antigravity" version="24.0.0" type="device">
+  <diagram id="soa-erd-fk-lfk" name="ERD Microservices (FK &amp; LFK)">
+    <mxGraphModel dx="2200" dy="1400" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2600" pageHeight="1850" background="#121212" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- ==================== CHÚ THÍCH QUAN HỆ (LEGEND BOX) ==================== -->
+        <mxCell id="legend_box" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#18181B;strokeColor=#71717A;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1660" width="430" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="legend_title" value="CHÚ THÍCH QUAN HỆ (PK -&gt; FK):" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontColor=#F4F4F5;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1672" width="320" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="legend_fk_line" value="" style="endArrow=none;html=1;strokeColor=#FFFFFF;strokeWidth=1.5;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="60" y="1715" as="sourcePoint" />
+            <mxPoint x="125" y="1715" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend_fk_text" value="FK: Khóa ngoại vật lý (cùng DB)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontColor=#D4D4D8;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="140" y="1702" width="260" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="legend_lfk_line" value="" style="endArrow=none;html=1;strokeColor=#38BDF8;strokeWidth=1.5;dashed=1;dashPattern=6 4;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="60" y="1750" as="sourcePoint" />
+            <mxPoint x="125" y="1750" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend_lfk_text" value="LFK: Tham chiếu logic qua API (khác DB)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontColor=#38BDF8;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="140" y="1737" width="275" height="25" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== 1. identity_DB ==================== -->
+        <mxCell id="box_identity_db" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#71717A;strokeWidth=1.5;dashed=1;dashPattern=8 6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="40" width="840" height="470" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl_identity_db" value="identity_DB" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontColor=#FFFFFF;fontSize=18;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="360" y="55" width="200" height="30" as="geometry" />
+        </mxCell>
+
+        <mxCell id="t_users" value="&lt;table border=&quot;1&quot; cellspacing=&quot;0&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;border-color:#A1A1AA;width:100%;font-family:Arial,sans-serif;font-size:12px;color:#F4F4F5;background:#1E1E22;&quot;&gt;&lt;tr style=&quot;background:#27272A;&quot;&gt;&lt;th colspan=&quot;3&quot; style=&quot;text-align:center;font-size:13px;padding:6px;&quot;&gt;users&lt;/th&gt;&lt;/tr&gt;&lt;tr style=&quot;border-bottom:1.5px solid #A1A1AA;&quot;&gt;&lt;td width=&quot;38&quot; align=&quot;center&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;id&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;BIGINT&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot;&gt;&lt;b&gt;FK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;created_by_organizer_id&lt;/td&gt;&lt;td&gt;BIGINT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;email&lt;/td&gt;&lt;td&gt;VARCHAR(191)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;password_hash&lt;/td&gt;&lt;td&gt;VARCHAR(255)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;full_name&lt;/td&gt;&lt;td&gt;VARCHAR(100)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;phone&lt;/td&gt;&lt;td&gt;VARCHAR(20)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;role&lt;/td&gt;&lt;td&gt;ENUM&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;status&lt;/td&gt;&lt;td&gt;ENUM&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;google_id&lt;/td&gt;&lt;td&gt;VARCHAR(100)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;auth_provider&lt;/td&gt;&lt;td&gt;VARCHAR(20)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;created_at&lt;/td&gt;&lt;td&gt;DATETIME&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="70" y="105" width="350" height="335" as="geometry" />
+        </mxCell>
+
+        <mxCell id="t_organizer_profiles" value="&lt;table border=&quot;1&quot; cellspacing=&quot;0&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;border-color:#A1A1AA;width:100%;font-family:Arial,sans-serif;font-size:12px;color:#F4F4F5;background:#1E1E22;&quot;&gt;&lt;tr style=&quot;background:#27272A;&quot;&gt;&lt;th colspan=&quot;3&quot; style=&quot;text-align:center;font-size:13px;padding:6px;&quot;&gt;organizer_profiles&lt;/th&gt;&lt;/tr&gt;&lt;tr style=&quot;border-bottom:1.5px solid #A1A1AA;&quot;&gt;&lt;td width=&quot;45&quot; align=&quot;center&quot;&gt;&lt;b&gt;PK,FK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;user_id&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;BIGINT&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;organization_name&lt;/td&gt;&lt;td&gt;VARCHAR(191)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;tax_code&lt;/td&gt;&lt;td&gt;VARCHAR(50)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;contact_phone&lt;/td&gt;&lt;td&gt;VARCHAR(20)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;business_license_url&lt;/td&gt;&lt;td&gt;VARCHAR(255)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;approval_status&lt;/td&gt;&lt;td&gt;ENUM&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;approved_by_admin_id&lt;/td&gt;&lt;td&gt;BIGINT&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="490" y="95" width="355" height="220" as="geometry" />
+        </mxCell>
+
+        <mxCell id="t_staff_assignments" value="&lt;table border=&quot;1&quot; cellspacing=&quot;0&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;border-color:#A1A1AA;width:100%;font-family:Arial,sans-serif;font-size:12px;color:#F4F4F5;background:#1E1E22;&quot;&gt;&lt;tr style=&quot;background:#27272A;&quot;&gt;&lt;th colspan=&quot;3&quot; style=&quot;text-align:center;font-size:13px;padding:6px;&quot;&gt;event_staff_assignments&lt;/th&gt;&lt;/tr&gt;&lt;tr style=&quot;border-bottom:1.5px solid #A1A1AA;&quot;&gt;&lt;td width=&quot;45&quot; align=&quot;center&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;id&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;BIGINT&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot;&gt;&lt;b&gt;FK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;staff_user_id&lt;/td&gt;&lt;td&gt;BIGINT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; style=&quot;color:#38BDF8;&quot;&gt;&lt;b&gt;LFK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;event_id&lt;/td&gt;&lt;td&gt;BIGINT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;assigned_by_organizer_id&lt;/td&gt;&lt;td&gt;BIGINT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;staff_role_title&lt;/td&gt;&lt;td&gt;VARCHAR(100)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;permissions&lt;/td&gt;&lt;td&gt;JSON&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;is_active&lt;/td&gt;&lt;td&gt;BOOLEAN&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="490" y="330" width="355" height="220" as="geometry" />
+        </mxCell>
+
+        <!-- Intra-DB FK inside identity_DB -->
+        <mxCell id="rel_user_org" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#FFFFFF;strokeWidth=1.5;startArrow=ERmandOne;startFill=0;endArrow=ERzeroToOne;endFill=0;exitX=1;exitY=0.14;entryX=0;entryY=0.22;" edge="1" parent="1" source="t_users" target="t_organizer_profiles">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_user_staff" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#FFFFFF;strokeWidth=1.5;startArrow=ERmandOne;startFill=0;endArrow=ERzeroToMany;endFill=0;exitX=1;exitY=0.14;entryX=0;entryY=0.32;" edge="1" parent="1" source="t_users" target="t_staff_assignments">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== 2. event_DB ==================== -->
+        <mxCell id="box_event_db" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#71717A;strokeWidth=1.5;dashed=1;dashPattern=8 6;" vertex="1" parent="1">
+          <mxGeometry x="960" y="40" width="1580" height="530" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl_event_db" value="event_DB" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontColor=#FFFFFF;fontSize=18;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1650" y="55" width="200" height="30" as="geometry" />
+        </mxCell>
+
+        <mxCell id="t_categories" value="&lt;table border=&quot;1&quot; cellspacing=&quot;0&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;border-color:#A1A1AA;width:100%;font-family:Arial,sans-serif;font-size:12px;color:#F4F4F5;background:#1E1E22;&quot;&gt;&lt;tr style=&quot;background:#27272A;&quot;&gt;&lt;th colspan=&quot;3&quot; style=&quot;text-align:center;font-size:13px;padding:6px;&quot;&gt;event_categories&lt;/th&gt;&lt;/tr&gt;&lt;tr style=&quot;border-bottom:1.5px solid #A1A1AA;&quot;&gt;&lt;td width=&quot;38&quot; align=&quot;center&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;id&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;INT&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;name&lt;/td&gt;&lt;td&gt;VARCHAR(100)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;slug&lt;/td&gt;&lt;td&gt;VARCHAR(120)&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="990" y="105" width="290" height="120" as="geometry" />
+        </mxCell>
+
+        <mxCell id="t_events" value="&lt;table border=&quot;1&quot; cellspacing=&quot;0&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;border-color:#A1A1AA;width:100%;font-family:Arial,sans-serif;font-size:12px;color:#F4F4F5;background:#1E1E22;&quot;&gt;&lt;tr style=&quot;background:#27272A;&quot;&gt;&lt;th colspan=&quot;3&quot; style=&quot;text-align:center;font-size:13px;padding:6px;&quot;&gt;events&lt;/th&gt;&lt;/tr&gt;&lt;tr style=&quot;border-bottom:1.5px solid #A1A1AA;&quot;&gt;&lt;td width=&quot;38&quot; align=&quot;center&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;id&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;BIGINT&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; style=&quot;color:#38BDF8;&quot;&gt;&lt;b&gt;LFK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;organizer_id&lt;/td&gt;&lt;td&gt;BIGINT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot;&gt;&lt;b&gt;FK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;category_id&lt;/td&gt;&lt;td&gt;INT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;title&lt;/td&gt;&lt;td&gt;VARCHAR(255)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;slug&lt;/td&gt;&lt;td&gt;VARCHAR(255)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;venue_name&lt;/td&gt;&lt;td&gt;VARCHAR(191)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;start_time&lt;/td&gt;&lt;td&gt;DATETIME&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;end_time&lt;/td&gt;&lt;td&gt;DATETIME&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;status&lt;/td&gt;&lt;td&gt;ENUM&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;refund_policy&lt;/td&gt;&lt;td&gt;TEXT&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="1340" y="105" width="335" height="310" as="geometry" />
+        </mxCell>
+
+        <mxCell id="t_zones" value="&lt;table border=&quot;1&quot; cellspacing=&quot;0&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;border-color:#A1A1AA;width:100%;font-family:Arial,sans-serif;font-size:12px;color:#F4F4F5;background:#1E1E22;&quot;&gt;&lt;tr style=&quot;background:#27272A;&quot;&gt;&lt;th colspan=&quot;3&quot; style=&quot;text-align:center;font-size:13px;padding:6px;&quot;&gt;event_zones&lt;/th&gt;&lt;/tr&gt;&lt;tr style=&quot;border-bottom:1.5px solid #A1A1AA;&quot;&gt;&lt;td width=&quot;38&quot; align=&quot;center&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;id&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;BIGINT&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot;&gt;&lt;b&gt;FK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;event_id&lt;/td&gt;&lt;td&gt;BIGINT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;name&lt;/td&gt;&lt;td&gt;VARCHAR(100)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;zone_type&lt;/td&gt;&lt;td&gt;ENUM&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;total_capacity&lt;/td&gt;&lt;td&gt;INT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;grid_rows, grid_cols&lt;/td&gt;&lt;td&gt;INT&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="1745" y="95" width="330" height="195" as="geometry" />
+        </mxCell>
+
+        <mxCell id="t_seats" value="&lt;table border=&quot;1&quot; cellspacing=&quot;0&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;border-color:#A1A1AA;width:100%;font-family:Arial,sans-serif;font-size:12px;color:#F4F4F5;background:#1E1E22;&quot;&gt;&lt;tr style=&quot;background:#27272A;&quot;&gt;&lt;th colspan=&quot;3&quot; style=&quot;text-align:center;font-size:13px;padding:6px;&quot;&gt;seats&lt;/th&gt;&lt;/tr&gt;&lt;tr style=&quot;border-bottom:1.5px solid #A1A1AA;&quot;&gt;&lt;td width=&quot;38&quot; align=&quot;center&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;id&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;BIGINT&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot;&gt;&lt;b&gt;FK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;zone_id&lt;/td&gt;&lt;td&gt;BIGINT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;seat_code&lt;/td&gt;&lt;td&gt;VARCHAR(20)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;row_index, col_index&lt;/td&gt;&lt;td&gt;INT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;is_disabled&lt;/td&gt;&lt;td&gt;BOOLEAN&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;seat_tier&lt;/td&gt;&lt;td&gt;VARCHAR(50)&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="2150" y="95" width="350" height="195" as="geometry" />
+        </mxCell>
+
+        <mxCell id="t_ticket_types" value="&lt;table border=&quot;1&quot; cellspacing=&quot;0&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;border-color:#A1A1AA;width:100%;font-family:Arial,sans-serif;font-size:12px;color:#F4F4F5;background:#1E1E22;&quot;&gt;&lt;tr style=&quot;background:#27272A;&quot;&gt;&lt;th colspan=&quot;3&quot; style=&quot;text-align:center;font-size:13px;padding:6px;&quot;&gt;ticket_types&lt;/th&gt;&lt;/tr&gt;&lt;tr style=&quot;border-bottom:1.5px solid #A1A1AA;&quot;&gt;&lt;td width=&quot;38&quot; align=&quot;center&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;id&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;BIGINT&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot;&gt;&lt;b&gt;FK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;event_id&lt;/td&gt;&lt;td&gt;BIGINT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot;&gt;&lt;b&gt;FK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;zone_id&lt;/td&gt;&lt;td&gt;BIGINT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;name&lt;/td&gt;&lt;td&gt;VARCHAR(100)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;total_quantity&lt;/td&gt;&lt;td&gt;INT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;max_per_order&lt;/td&gt;&lt;td&gt;INT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;is_student_only&lt;/td&gt;&lt;td&gt;BOOLEAN&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;sale_start_time, sale_end_time&lt;/td&gt;&lt;td&gt;DATETIME&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="1745" y="320" width="330" height="235" as="geometry" />
+        </mxCell>
+
+        <mxCell id="t_pricing_rules" value="&lt;table border=&quot;1&quot; cellspacing=&quot;0&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;border-color:#A1A1AA;width:100%;font-family:Arial,sans-serif;font-size:12px;color:#F4F4F5;background:#1E1E22;&quot;&gt;&lt;tr style=&quot;background:#27272A;&quot;&gt;&lt;th colspan=&quot;3&quot; style=&quot;text-align:center;font-size:13px;padding:6px;&quot;&gt;ticket_pricing_rules&lt;/th&gt;&lt;/tr&gt;&lt;tr style=&quot;border-bottom:1.5px solid #A1A1AA;&quot;&gt;&lt;td width=&quot;38&quot; align=&quot;center&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;id&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;BIGINT&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot;&gt;&lt;b&gt;FK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;ticket_type_id&lt;/td&gt;&lt;td&gt;BIGINT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;rule_name&lt;/td&gt;&lt;td&gt;VARCHAR(100)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;price&lt;/td&gt;&lt;td&gt;DECIMAL(12,2)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;start_time, end_time&lt;/td&gt;&lt;td&gt;DATETIME&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="2150" y="335" width="350" height="175" as="geometry" />
+        </mxCell>
+
+        <!-- Intra-DB FK inside event_DB -->
+        <mxCell id="rel_cat_ev" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#FFFFFF;strokeWidth=1.5;startArrow=ERmandOne;startFill=0;endArrow=ERzeroToMany;endFill=0;exitX=1;exitY=0.35;entryX=0;entryY=0.33;" edge="1" parent="1" source="t_categories" target="t_events">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ev_zone" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#FFFFFF;strokeWidth=1.5;startArrow=ERmandOne;startFill=0;endArrow=ERmany;endFill=0;exitX=1;exitY=0.15;entryX=0;entryY=0.33;" edge="1" parent="1" source="t_events" target="t_zones">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_zone_seat" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#FFFFFF;strokeWidth=1.5;startArrow=ERmandOne;startFill=0;endArrow=ERzeroToMany;endFill=0;exitX=1;exitY=0.22;entryX=0;entryY=0.33;" edge="1" parent="1" source="t_zones" target="t_seats">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ev_tt" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#FFFFFF;strokeWidth=1.5;startArrow=ERmandOne;startFill=0;endArrow=ERmany;endFill=0;exitX=1;exitY=0.15;entryX=0;entryY=0.28;" edge="1" parent="1" source="t_events" target="t_ticket_types">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_zone_tt" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#FFFFFF;strokeWidth=1.5;startArrow=ERmandOne;startFill=0;endArrow=ERmany;endFill=0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="t_zones" target="t_ticket_types">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_tt_pr" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#FFFFFF;strokeWidth=1.5;startArrow=ERmandOne;startFill=0;endArrow=ERmany;endFill=0;exitX=1;exitY=0.2;entryX=0;entryY=0.36;" edge="1" parent="1" source="t_ticket_types" target="t_pricing_rules">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== 3. booking_DB ==================== -->
+        <mxCell id="box_booking_db" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#71717A;strokeWidth=1.5;dashed=1;dashPattern=8 6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="630" width="840" height="500" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl_booking_db" value="booking_DB" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontColor=#FFFFFF;fontSize=18;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="360" y="645" width="200" height="30" as="geometry" />
+        </mxCell>
+
+        <mxCell id="t_bookings" value="&lt;table border=&quot;1&quot; cellspacing=&quot;0&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;border-color:#A1A1AA;width:100%;font-family:Arial,sans-serif;font-size:12px;color:#F4F4F5;background:#1E1E22;&quot;&gt;&lt;tr style=&quot;background:#27272A;&quot;&gt;&lt;th colspan=&quot;3&quot; style=&quot;text-align:center;font-size:13px;padding:6px;&quot;&gt;bookings&lt;/th&gt;&lt;/tr&gt;&lt;tr style=&quot;border-bottom:1.5px solid #A1A1AA;&quot;&gt;&lt;td width=&quot;38&quot; align=&quot;center&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;id&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;INT&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; style=&quot;color:#38BDF8;&quot;&gt;&lt;b&gt;LFK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;user_id&lt;/td&gt;&lt;td&gt;VARCHAR(50)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; style=&quot;color:#38BDF8;&quot;&gt;&lt;b&gt;LFK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;event_id&lt;/td&gt;&lt;td&gt;VARCHAR(50)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;status&lt;/td&gt;&lt;td&gt;VARCHAR(20)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;total_amount&lt;/td&gt;&lt;td&gt;DECIMAL(12,2)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;created_at&lt;/td&gt;&lt;td&gt;DATETIME&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;expires_at&lt;/td&gt;&lt;td&gt;DATETIME&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="70" y="695" width="350" height="225" as="geometry" />
+        </mxCell>
+
+        <mxCell id="t_booking_items" value="&lt;table border=&quot;1&quot; cellspacing=&quot;0&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;border-color:#A1A1AA;width:100%;font-family:Arial,sans-serif;font-size:12px;color:#F4F4F5;background:#1E1E22;&quot;&gt;&lt;tr style=&quot;background:#27272A;&quot;&gt;&lt;th colspan=&quot;3&quot; style=&quot;text-align:center;font-size:13px;padding:6px;&quot;&gt;booking_items&lt;/th&gt;&lt;/tr&gt;&lt;tr style=&quot;border-bottom:1.5px solid #A1A1AA;&quot;&gt;&lt;td width=&quot;38&quot; align=&quot;center&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;id&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;INT&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot;&gt;&lt;b&gt;FK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;booking_id&lt;/td&gt;&lt;td&gt;INT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; style=&quot;color:#38BDF8;&quot;&gt;&lt;b&gt;LFK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;ticket_type_id&lt;/td&gt;&lt;td&gt;VARCHAR(50)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; style=&quot;color:#38BDF8;&quot;&gt;&lt;b&gt;LFK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;seat_id&lt;/td&gt;&lt;td&gt;VARCHAR(50)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;quantity&lt;/td&gt;&lt;td&gt;INT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;unit_price&lt;/td&gt;&lt;td&gt;DECIMAL(12,2)&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="490" y="695" width="355" height="200" as="geometry" />
+        </mxCell>
+
+        <mxCell id="t_seat_reservations" value="&lt;table border=&quot;1&quot; cellspacing=&quot;0&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;border-color:#A1A1AA;width:100%;font-family:Arial,sans-serif;font-size:12px;color:#F4F4F5;background:#1E1E22;&quot;&gt;&lt;tr style=&quot;background:#27272A;&quot;&gt;&lt;th colspan=&quot;3&quot; style=&quot;text-align:center;font-size:13px;padding:6px;&quot;&gt;seat_reservations&lt;/th&gt;&lt;/tr&gt;&lt;tr style=&quot;border-bottom:1.5px solid #A1A1AA;&quot;&gt;&lt;td width=&quot;38&quot; align=&quot;center&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;id&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;INT&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot;&gt;&lt;b&gt;FK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;booking_id&lt;/td&gt;&lt;td&gt;INT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; style=&quot;color:#38BDF8;&quot;&gt;&lt;b&gt;LFK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;event_id&lt;/td&gt;&lt;td&gt;VARCHAR(50)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;seat_id&lt;/td&gt;&lt;td&gt;VARCHAR(50)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;status&lt;/td&gt;&lt;td&gt;VARCHAR(10)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;active_seat_key&lt;/td&gt;&lt;td&gt;VARCHAR(110)&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="490" y="915" width="355" height="195" as="geometry" />
+        </mxCell>
+
+        <mxCell id="t_ticket_inventory" value="&lt;table border=&quot;1&quot; cellspacing=&quot;0&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;border-color:#A1A1AA;width:100%;font-family:Arial,sans-serif;font-size:12px;color:#F4F4F5;background:#1E1E22;&quot;&gt;&lt;tr style=&quot;background:#27272A;&quot;&gt;&lt;th colspan=&quot;3&quot; style=&quot;text-align:center;font-size:13px;padding:6px;&quot;&gt;ticket_inventory&lt;/th&gt;&lt;/tr&gt;&lt;tr style=&quot;border-bottom:1.5px solid #A1A1AA;&quot;&gt;&lt;td width=&quot;38&quot; align=&quot;center&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;id&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;INT&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; style=&quot;color:#38BDF8;&quot;&gt;&lt;b&gt;LFK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;event_id&lt;/td&gt;&lt;td&gt;VARCHAR(50)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; style=&quot;color:#38BDF8;&quot;&gt;&lt;b&gt;LFK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;ticket_type_id&lt;/td&gt;&lt;td&gt;VARCHAR(50)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;total_quantity&lt;/td&gt;&lt;td&gt;INT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;held_quantity&lt;/td&gt;&lt;td&gt;INT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;sold_quantity&lt;/td&gt;&lt;td&gt;INT&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="70" y="935" width="350" height="185" as="geometry" />
+        </mxCell>
+
+        <!-- Intra-DB FK inside booking_DB -->
+        <mxCell id="rel_bk_items" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#FFFFFF;strokeWidth=1.5;startArrow=ERmandOne;startFill=0;endArrow=ERmany;endFill=0;exitX=1;exitY=0.2;entryX=0;entryY=0.33;" edge="1" parent="1" source="t_bookings" target="t_booking_items">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_bk_seat" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#FFFFFF;strokeWidth=1.5;startArrow=ERmandOne;startFill=0;endArrow=ERzeroToMany;endFill=0;exitX=1;exitY=0.2;entryX=0;entryY=0.33;" edge="1" parent="1" source="t_bookings" target="t_seat_reservations">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== 4. payment_DB ==================== -->
+        <mxCell id="box_payment_db" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#71717A;strokeWidth=1.5;dashed=1;dashPattern=8 6;" vertex="1" parent="1">
+          <mxGeometry x="960" y="630" width="760" height="500" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl_payment_db" value="payment_DB" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontColor=#FFFFFF;fontSize=18;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1240" y="645" width="200" height="30" as="geometry" />
+        </mxCell>
+
+        <mxCell id="t_payments" value="&lt;table border=&quot;1&quot; cellspacing=&quot;0&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;border-color:#A1A1AA;width:100%;font-family:Arial,sans-serif;font-size:12px;color:#F4F4F5;background:#1E1E22;&quot;&gt;&lt;tr style=&quot;background:#27272A;&quot;&gt;&lt;th colspan=&quot;3&quot; style=&quot;text-align:center;font-size:13px;padding:6px;&quot;&gt;payments&lt;/th&gt;&lt;/tr&gt;&lt;tr style=&quot;border-bottom:1.5px solid #A1A1AA;&quot;&gt;&lt;td width=&quot;38&quot; align=&quot;center&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;id&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;BIGINT&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; style=&quot;color:#38BDF8;&quot;&gt;&lt;b&gt;LFK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;booking_id&lt;/td&gt;&lt;td&gt;BIGINT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; style=&quot;color:#38BDF8;&quot;&gt;&lt;b&gt;LFK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;customer_id&lt;/td&gt;&lt;td&gt;BIGINT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot;&gt;&lt;b&gt;FK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;idempotency_key&lt;/td&gt;&lt;td&gt;VARCHAR(128)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;payment_code&lt;/td&gt;&lt;td&gt;VARCHAR(64)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;amount&lt;/td&gt;&lt;td&gt;DECIMAL(12,2)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;payment_method&lt;/td&gt;&lt;td&gt;ENUM&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;status&lt;/td&gt;&lt;td&gt;ENUM&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;paid_at&lt;/td&gt;&lt;td&gt;DATETIME&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="990" y="695" width="335" height="275" as="geometry" />
+        </mxCell>
+
+        <mxCell id="t_payment_refunds" value="&lt;table border=&quot;1&quot; cellspacing=&quot;0&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;border-color:#A1A1AA;width:100%;font-family:Arial,sans-serif;font-size:12px;color:#F4F4F5;background:#1E1E22;&quot;&gt;&lt;tr style=&quot;background:#27272A;&quot;&gt;&lt;th colspan=&quot;3&quot; style=&quot;text-align:center;font-size:13px;padding:6px;&quot;&gt;payment_refunds&lt;/th&gt;&lt;/tr&gt;&lt;tr style=&quot;border-bottom:1.5px solid #A1A1AA;&quot;&gt;&lt;td width=&quot;38&quot; align=&quot;center&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;id&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;BIGINT&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot;&gt;&lt;b&gt;FK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;payment_id&lt;/td&gt;&lt;td&gt;BIGINT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; style=&quot;color:#38BDF8;&quot;&gt;&lt;b&gt;LFK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;booking_id&lt;/td&gt;&lt;td&gt;BIGINT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;refund_amount&lt;/td&gt;&lt;td&gt;DECIMAL(12,2)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;reason&lt;/td&gt;&lt;td&gt;VARCHAR(255)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;status&lt;/td&gt;&lt;td&gt;ENUM&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;processed_at&lt;/td&gt;&lt;td&gt;DATETIME&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="1375" y="695" width="320" height="220" as="geometry" />
+        </mxCell>
+
+        <mxCell id="t_idempotency" value="&lt;table border=&quot;1&quot; cellspacing=&quot;0&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;border-color:#A1A1AA;width:100%;font-family:Arial,sans-serif;font-size:12px;color:#F4F4F5;background:#1E1E22;&quot;&gt;&lt;tr style=&quot;background:#27272A;&quot;&gt;&lt;th colspan=&quot;3&quot; style=&quot;text-align:center;font-size:13px;padding:6px;&quot;&gt;idempotency_records&lt;/th&gt;&lt;/tr&gt;&lt;tr style=&quot;border-bottom:1.5px solid #A1A1AA;&quot;&gt;&lt;td width=&quot;38&quot; align=&quot;center&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;idempotency_key&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;VARCHAR(128)&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;handler_name&lt;/td&gt;&lt;td&gt;VARCHAR(100)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;request_hash&lt;/td&gt;&lt;td&gt;VARCHAR(64)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;status&lt;/td&gt;&lt;td&gt;ENUM&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;expires_at&lt;/td&gt;&lt;td&gt;DATETIME&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="1375" y="940" width="320" height="170" as="geometry" />
+        </mxCell>
+
+        <!-- Intra-DB FK inside payment_DB -->
+        <mxCell id="rel_pay_ref" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#FFFFFF;strokeWidth=1.5;startArrow=ERmandOne;startFill=0;endArrow=ERzeroToMany;endFill=0;exitX=1;exitY=0.16;entryX=0;entryY=0.3;" edge="1" parent="1" source="t_payments" target="t_payment_refunds">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_pay_idem" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#FFFFFF;strokeWidth=1.5;startArrow=ERzeroToOne;startFill=0;endArrow=ERmandOne;endFill=0;exitX=1;exitY=0.45;entryX=0;entryY=0.25;" edge="1" parent="1" source="t_payments" target="t_idempotency">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== 5. ticket_DB ==================== -->
+        <mxCell id="box_ticket_db" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#71717A;strokeWidth=1.5;dashed=1;dashPattern=8 6;" vertex="1" parent="1">
+          <mxGeometry x="1780" y="630" width="760" height="500" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl_ticket_db" value="ticket_DB" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontColor=#FFFFFF;fontSize=18;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="2060" y="645" width="200" height="30" as="geometry" />
+        </mxCell>
+
+        <mxCell id="t_tickets" value="&lt;table border=&quot;1&quot; cellspacing=&quot;0&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;border-color:#A1A1AA;width:100%;font-family:Arial,sans-serif;font-size:12px;color:#F4F4F5;background:#1E1E22;&quot;&gt;&lt;tr style=&quot;background:#27272A;&quot;&gt;&lt;th colspan=&quot;3&quot; style=&quot;text-align:center;font-size:13px;padding:6px;&quot;&gt;tickets&lt;/th&gt;&lt;/tr&gt;&lt;tr style=&quot;border-bottom:1.5px solid #A1A1AA;&quot;&gt;&lt;td width=&quot;38&quot; align=&quot;center&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;id&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;INT&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; style=&quot;color:#38BDF8;&quot;&gt;&lt;b&gt;LFK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;booking_id&lt;/td&gt;&lt;td&gt;INT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; style=&quot;color:#38BDF8;&quot;&gt;&lt;b&gt;LFK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;event_id&lt;/td&gt;&lt;td&gt;VARCHAR(50)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; style=&quot;color:#38BDF8;&quot;&gt;&lt;b&gt;LFK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;owner_user_id&lt;/td&gt;&lt;td&gt;VARCHAR(50)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;ticket_code&lt;/td&gt;&lt;td&gt;VARCHAR(40)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;ticket_type_id&lt;/td&gt;&lt;td&gt;VARCHAR(50)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;seat_id&lt;/td&gt;&lt;td&gt;VARCHAR(50)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;owner_name&lt;/td&gt;&lt;td&gt;VARCHAR(100)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;status&lt;/td&gt;&lt;td&gt;VARCHAR(20)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;qr_version&lt;/td&gt;&lt;td&gt;INT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;checked_in_at&lt;/td&gt;&lt;td&gt;DATETIME&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="1805" y="695" width="335" height="335" as="geometry" />
+        </mxCell>
+
+        <mxCell id="t_checkin_logs" value="&lt;table border=&quot;1&quot; cellspacing=&quot;0&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;border-color:#A1A1AA;width:100%;font-family:Arial,sans-serif;font-size:12px;color:#F4F4F5;background:#1E1E22;&quot;&gt;&lt;tr style=&quot;background:#27272A;&quot;&gt;&lt;th colspan=&quot;3&quot; style=&quot;text-align:center;font-size:13px;padding:6px;&quot;&gt;checkin_logs&lt;/th&gt;&lt;/tr&gt;&lt;tr style=&quot;border-bottom:1.5px solid #A1A1AA;&quot;&gt;&lt;td width=&quot;38&quot; align=&quot;center&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;id&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;INT&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot;&gt;&lt;b&gt;FK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;ticket_id&lt;/td&gt;&lt;td&gt;INT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; style=&quot;color:#38BDF8;&quot;&gt;&lt;b&gt;LFK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;staff_id&lt;/td&gt;&lt;td&gt;VARCHAR(50)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;ticket_code&lt;/td&gt;&lt;td&gt;VARCHAR(60)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;result&lt;/td&gt;&lt;td&gt;VARCHAR(30)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;scanned_at&lt;/td&gt;&lt;td&gt;DATETIME&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="2195" y="695" width="320" height="195" as="geometry" />
+        </mxCell>
+
+        <mxCell id="t_ticket_transfers" value="&lt;table border=&quot;1&quot; cellspacing=&quot;0&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;border-color:#A1A1AA;width:100%;font-family:Arial,sans-serif;font-size:12px;color:#F4F4F5;background:#1E1E22;&quot;&gt;&lt;tr style=&quot;background:#27272A;&quot;&gt;&lt;th colspan=&quot;3&quot; style=&quot;text-align:center;font-size:13px;padding:6px;&quot;&gt;ticket_transfers&lt;/th&gt;&lt;/tr&gt;&lt;tr style=&quot;border-bottom:1.5px solid #A1A1AA;&quot;&gt;&lt;td width=&quot;38&quot; align=&quot;center&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;id&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;INT&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot;&gt;&lt;b&gt;FK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;ticket_id&lt;/td&gt;&lt;td&gt;INT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; style=&quot;color:#38BDF8;&quot;&gt;&lt;b&gt;LFK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;from_user_id&lt;/td&gt;&lt;td&gt;VARCHAR(50)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; style=&quot;color:#38BDF8;&quot;&gt;&lt;b&gt;LFK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;to_user_id&lt;/td&gt;&lt;td&gt;VARCHAR(50)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;to_owner_name&lt;/td&gt;&lt;td&gt;VARCHAR(100)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;transferred_at&lt;/td&gt;&lt;td&gt;DATETIME&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="2195" y="915" width="320" height="195" as="geometry" />
+        </mxCell>
+
+        <!-- Intra-DB FK inside ticket_DB -->
+        <mxCell id="rel_tk_log" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#FFFFFF;strokeWidth=1.5;startArrow=ERmandOne;startFill=0;endArrow=ERzeroToMany;endFill=0;exitX=1;exitY=0.14;entryX=0;entryY=0.33;" edge="1" parent="1" source="t_tickets" target="t_checkin_logs">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_tk_tr" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#FFFFFF;strokeWidth=1.5;startArrow=ERmandOne;startFill=0;endArrow=ERzeroToMany;endFill=0;exitX=1;exitY=0.14;entryX=0;entryY=0.33;" edge="1" parent="1" source="t_tickets" target="t_ticket_transfers">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== 6. notification_DB ==================== -->
+        <mxCell id="box_noti_db" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#71717A;strokeWidth=1.5;dashed=1;dashPattern=8 6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1210" width="840" height="390" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl_noti_db" value="notification_DB" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontColor=#FFFFFF;fontSize=18;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="360" y="1225" width="200" height="30" as="geometry" />
+        </mxCell>
+
+        <mxCell id="t_noti_templates" value="&lt;table border=&quot;1&quot; cellspacing=&quot;0&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;border-color:#A1A1AA;width:100%;font-family:Arial,sans-serif;font-size:12px;color:#F4F4F5;background:#1E1E22;&quot;&gt;&lt;tr style=&quot;background:#27272A;&quot;&gt;&lt;th colspan=&quot;3&quot; style=&quot;text-align:center;font-size:13px;padding:6px;&quot;&gt;notification_templates&lt;/th&gt;&lt;/tr&gt;&lt;tr style=&quot;border-bottom:1.5px solid #A1A1AA;&quot;&gt;&lt;td width=&quot;38&quot; align=&quot;center&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;id&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;INT&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot;&gt;&lt;b&gt;UK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;template_code&lt;/td&gt;&lt;td&gt;VARCHAR(64)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;channel&lt;/td&gt;&lt;td&gt;ENUM&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;subject_template&lt;/td&gt;&lt;td&gt;VARCHAR(255)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;body_template&lt;/td&gt;&lt;td&gt;LONGTEXT&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="70" y="1280" width="350" height="175" as="geometry" />
+        </mxCell>
+
+        <mxCell id="t_notifications" value="&lt;table border=&quot;1&quot; cellspacing=&quot;0&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;border-color:#A1A1AA;width:100%;font-family:Arial,sans-serif;font-size:12px;color:#F4F4F5;background:#1E1E22;&quot;&gt;&lt;tr style=&quot;background:#27272A;&quot;&gt;&lt;th colspan=&quot;3&quot; style=&quot;text-align:center;font-size:13px;padding:6px;&quot;&gt;notifications&lt;/th&gt;&lt;/tr&gt;&lt;tr style=&quot;border-bottom:1.5px solid #A1A1AA;&quot;&gt;&lt;td width=&quot;38&quot; align=&quot;center&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;id&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;BIGINT&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot;&gt;&lt;b&gt;FK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;template_code&lt;/td&gt;&lt;td&gt;VARCHAR(64)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; style=&quot;color:#38BDF8;&quot;&gt;&lt;b&gt;LFK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;recipient_user_id&lt;/td&gt;&lt;td&gt;BIGINT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; style=&quot;color:#38BDF8;&quot;&gt;&lt;b&gt;LFK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;event_reference_id&lt;/td&gt;&lt;td&gt;BIGINT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;recipient_destination&lt;/td&gt;&lt;td&gt;VARCHAR(191)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;status&lt;/td&gt;&lt;td&gt;ENUM&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;retry_count&lt;/td&gt;&lt;td&gt;TINYINT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;sent_at&lt;/td&gt;&lt;td&gt;DATETIME&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="490" y="1280" width="355" height="255" as="geometry" />
+        </mxCell>
+
+        <mxCell id="rel_tpl_noti" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#FFFFFF;strokeWidth=1.5;startArrow=ERmandOne;startFill=0;endArrow=ERzeroToMany;endFill=0;exitX=1;exitY=0.38;entryX=0;entryY=0.28;" edge="1" parent="1" source="t_noti_templates" target="t_notifications">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== 7. reporting_DB ==================== -->
+        <mxCell id="box_rep_db" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#71717A;strokeWidth=1.5;dashed=1;dashPattern=8 6;" vertex="1" parent="1">
+          <mxGeometry x="960" y="1210" width="1580" height="390" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl_rep_db" value="reporting_DB" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontColor=#FFFFFF;fontSize=18;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1650" y="1225" width="200" height="30" as="geometry" />
+        </mxCell>
+
+        <mxCell id="t_sales_summaries" value="&lt;table border=&quot;1&quot; cellspacing=&quot;0&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;border-color:#A1A1AA;width:100%;font-family:Arial,sans-serif;font-size:12px;color:#F4F4F5;background:#1E1E22;&quot;&gt;&lt;tr style=&quot;background:#27272A;&quot;&gt;&lt;th colspan=&quot;3&quot; style=&quot;text-align:center;font-size:13px;padding:6px;&quot;&gt;event_sales_summaries&lt;/th&gt;&lt;/tr&gt;&lt;tr style=&quot;border-bottom:1.5px solid #A1A1AA;&quot;&gt;&lt;td width=&quot;55&quot; align=&quot;center&quot;&gt;&lt;b&gt;PK,&lt;span style=&quot;color:#38BDF8;&quot;&gt;LFK&lt;/span&gt;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;event_id&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;BIGINT&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; style=&quot;color:#38BDF8;&quot;&gt;&lt;b&gt;LFK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;organizer_id&lt;/td&gt;&lt;td&gt;BIGINT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;total_seats_capacity&lt;/td&gt;&lt;td&gt;INT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;total_tickets_sold&lt;/td&gt;&lt;td&gt;INT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;total_tickets_checked_in&lt;/td&gt;&lt;td&gt;INT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;gross_revenue&lt;/td&gt;&lt;td&gt;DECIMAL(14,2)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;total_refunded_amount&lt;/td&gt;&lt;td&gt;DECIMAL(14,2)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;net_revenue&lt;/td&gt;&lt;td&gt;DECIMAL(14,2)&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="990" y="1280" width="380" height="255" as="geometry" />
+        </mxCell>
+
+        <mxCell id="t_daily_stats" value="&lt;table border=&quot;1&quot; cellspacing=&quot;0&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;border-color:#A1A1AA;width:100%;font-family:Arial,sans-serif;font-size:12px;color:#F4F4F5;background:#1E1E22;&quot;&gt;&lt;tr style=&quot;background:#27272A;&quot;&gt;&lt;th colspan=&quot;3&quot; style=&quot;text-align:center;font-size:13px;padding:6px;&quot;&gt;daily_sales_stats&lt;/th&gt;&lt;/tr&gt;&lt;tr style=&quot;border-bottom:1.5px solid #A1A1AA;&quot;&gt;&lt;td width=&quot;38&quot; align=&quot;center&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;id&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;BIGINT&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot;&gt;&lt;b&gt;FK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;event_id&lt;/td&gt;&lt;td&gt;BIGINT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;stat_date&lt;/td&gt;&lt;td&gt;DATE&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;tickets_sold_count&lt;/td&gt;&lt;td&gt;INT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;daily_revenue&lt;/td&gt;&lt;td&gt;DECIMAL(14,2)&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="1480" y="1280" width="350" height="175" as="geometry" />
+        </mxCell>
+
+        <mxCell id="t_settlement_reports" value="&lt;table border=&quot;1&quot; cellspacing=&quot;0&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;border-color:#A1A1AA;width:100%;font-family:Arial,sans-serif;font-size:12px;color:#F4F4F5;background:#1E1E22;&quot;&gt;&lt;tr style=&quot;background:#27272A;&quot;&gt;&lt;th colspan=&quot;3&quot; style=&quot;text-align:center;font-size:13px;padding:6px;&quot;&gt;settlement_reports&lt;/th&gt;&lt;/tr&gt;&lt;tr style=&quot;border-bottom:1.5px solid #A1A1AA;&quot;&gt;&lt;td width=&quot;38&quot; align=&quot;center&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;id&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&lt;u&gt;BIGINT&lt;/u&gt;&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot;&gt;&lt;b&gt;FK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;event_id&lt;/td&gt;&lt;td&gt;BIGINT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td align=&quot;center&quot; style=&quot;color:#38BDF8;&quot;&gt;&lt;b&gt;LFK&lt;/b&gt;&lt;/td&gt;&lt;td&gt;organizer_id&lt;/td&gt;&lt;td&gt;BIGINT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;settlement_code&lt;/td&gt;&lt;td&gt;VARCHAR(64)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;gross_sales&lt;/td&gt;&lt;td&gt;DECIMAL(14,2)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;platform_fee_amount&lt;/td&gt;&lt;td&gt;DECIMAL(14,2)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;payout_amount&lt;/td&gt;&lt;td&gt;DECIMAL(14,2)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;/td&gt;&lt;td&gt;status&lt;/td&gt;&lt;td&gt;ENUM&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="verticalAlign=top;align=left;overflow=fill;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="1950" y="1280" width="380" height="255" as="geometry" />
+        </mxCell>
+
+        <!-- Intra-DB FK inside reporting_DB -->
+        <mxCell id="rel_sum_daily" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#FFFFFF;strokeWidth=1.5;startArrow=ERmandOne;startFill=0;endArrow=ERzeroToMany;endFill=0;exitX=1;exitY=0.18;entryX=0;entryY=0.38;" edge="1" parent="1" source="t_sales_summaries" target="t_daily_stats">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_sum_settle" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#FFFFFF;strokeWidth=1.5;startArrow=ERmandOne;startFill=0;endArrow=ERzeroToOne;endFill=0;exitX=1;exitY=0.18;entryX=0;entryY=0.28;" edge="1" parent="1" source="t_sales_summaries" target="t_settlement_reports">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1420" y="1325" />
+              <mxPoint x="1420" y="1485" />
+              <mxPoint x="1910" y="1485" />
+              <mxPoint x="1910" y="1352" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- ==================== CROSS-DATABASE LOGICAL FOREIGN KEYS (LFK - BLUE DASHED) ==================== -->
+        <!-- 1. users.id (identity_DB) -> events.organizer_id (event_DB) -->
+        <mxCell id="lfk_user_event" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#38BDF8;strokeWidth=1.5;dashed=1;dashPattern=6 4;startArrow=ERmandOne;startFill=0;endArrow=ERzeroToMany;endFill=0;exitX=0.5;exitY=0;entryX=0;entryY=0.23;" edge="1" parent="1" source="t_users" target="t_events">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="245" y="20" />
+              <mxPoint x="1310" y="20" />
+              <mxPoint x="1310" y="176" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- 2. events.id (event_DB) -> event_staff_assignments.event_id (identity_DB) -->
+        <mxCell id="lfk_event_staff" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#38BDF8;strokeWidth=1.5;dashed=1;dashPattern=6 4;startArrow=ERmandOne;startFill=0;endArrow=ERzeroToMany;endFill=0;exitX=0;exitY=0.14;entryX=1;entryY=0.45;" edge="1" parent="1" source="t_events" target="t_staff_assignments">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1320" y="148" />
+              <mxPoint x="1320" y="429" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- 3. users.id (identity_DB) -> bookings.user_id (booking_DB) -->
+        <mxCell id="lfk_user_booking" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#38BDF8;strokeWidth=1.5;dashed=1;dashPattern=6 4;startArrow=ERmandOne;startFill=0;endArrow=ERzeroToMany;endFill=0;exitX=0;exitY=0.14;entryX=0;entryY=0.33;" edge="1" parent="1" source="t_users" target="t_bookings">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="20" y="152" />
+              <mxPoint x="20" y="769" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- 4. events.id (event_DB) -> bookings.event_id (booking_DB) -->
+        <mxCell id="lfk_event_booking" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#38BDF8;strokeWidth=1.5;dashed=1;dashPattern=6 4;startArrow=ERmandOne;startFill=0;endArrow=ERzeroToMany;endFill=0;exitX=0.25;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="t_events" target="t_bookings">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1424" y="595" />
+              <mxPoint x="245" y="595" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- 5. bookings.id (booking_DB) -> payments.booking_id (payment_DB) -->
+        <mxCell id="lfk_booking_payment" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#38BDF8;strokeWidth=1.5;dashed=1;dashPattern=6 4;startArrow=ERmandOne;startFill=0;endArrow=ERzeroToMany;endFill=0;exitX=0.5;exitY=0;entryX=0;entryY=0.25;" edge="1" parent="1" source="t_bookings" target="t_payments">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="245" y="615" />
+              <mxPoint x="920" y="615" />
+              <mxPoint x="920" y="764" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- 6. bookings.id (booking_DB) -> tickets.booking_id (ticket_DB) -->
+        <mxCell id="lfk_booking_ticket" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#38BDF8;strokeWidth=1.5;dashed=1;dashPattern=6 4;startArrow=ERmandOne;startFill=0;endArrow=ERzeroToMany;endFill=0;exitX=0.5;exitY=0;entryX=0;entryY=0.22;" edge="1" parent="1" source="t_bookings" target="t_tickets">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="245" y="615" />
+              <mxPoint x="1755" y="615" />
+              <mxPoint x="1755" y="769" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- 7. users.id (identity_DB) -> notifications.recipient_user_id (notification_DB) -->
+        <mxCell id="lfk_user_noti" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#38BDF8;strokeWidth=1.5;dashed=1;dashPattern=6 4;startArrow=ERmandOne;startFill=0;endArrow=ERzeroToMany;endFill=0;exitX=0;exitY=0.14;entryX=0.5;entryY=0;" edge="1" parent="1" source="t_users" target="t_notifications">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="20" y="152" />
+              <mxPoint x="20" y="1185" />
+              <mxPoint x="667" y="1185" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- 8. events.id (event_DB) -> event_sales_summaries.event_id (reporting_DB) -->
+        <mxCell id="lfk_event_reporting" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#38BDF8;strokeWidth=1.5;dashed=1;dashPattern=6 4;startArrow=ERmandOne;startFill=0;endArrow=ERzeroToOne;endFill=0;exitX=0.25;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="t_events" target="t_sales_summaries">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1424" y="595" />
+              <mxPoint x="940" y="595" />
+              <mxPoint x="940" y="1185" />
+              <mxPoint x="1180" y="1185" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

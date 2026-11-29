@@ -10,6 +10,7 @@ if sys.platform == "win32":
             pass
     BaseSelectorEventLoop._read_from_self = _read_from_self_patched
 
+from datetime import timedelta
 import os
 import secrets
 from typing import Optional
@@ -21,7 +22,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from database import engine, Base, get_db
+from database import engine, Base, get_db, SessionLocal
 from models import CheckinLog, Ticket, TicketTransfer
 from qr_utils import build_qr_text, qr_png, verify_qr_text
 from utils import now_vn
@@ -29,7 +30,37 @@ from utils import now_vn
 load_dotenv()
 Base.metadata.create_all(bind=engine)
 
+
+def seed_initial_ticket_data():
+    """Khởi tạo vé điện tử QR mẫu cho `ticket_db` nếu đang trống."""
+    with SessionLocal() as db:
+        try:
+            if db.query(Ticket).count() == 0:
+                now = now_vn()
+                db.add_all([
+                    Ticket(id=1, ticket_code="TK-2027-AN-VIP01", booking_id=101, ticket_index=1, event_id="1", ticket_type_id="1", seat_id="A01", owner_user_id="3", owner_name="Nguyễn Văn An", status="ISSUED", qr_version=1, issued_at=now - timedelta(days=2)),
+                    Ticket(id=2, ticket_code="TK-2027-AN-FAN01", booking_id=101, ticket_index=2, event_id="1", ticket_type_id="3", seat_id=None, owner_user_id="3", owner_name="Nguyễn Văn An", status="CHECKED_IN", qr_version=1, issued_at=now - timedelta(days=2), checked_in_at=now - timedelta(hours=1), checked_in_by="7"),
+                    Ticket(id=3, ticket_code="TK-2027-BICH-VIP02", booking_id=103, ticket_index=1, event_id="1", ticket_type_id="1", seat_id="B01", owner_user_id="4", owner_name="Trần Thị Bích", status="ISSUED", qr_version=2, issued_at=now - timedelta(days=1)),
+                    Ticket(id=4, ticket_code="TK-2027-AN-CANCEL", booking_id=104, ticket_index=1, event_id="1", ticket_type_id="2", seat_id="C02", owner_user_id="3", owner_name="Nguyễn Văn An", status="CANCELLED", qr_version=1, issued_at=now - timedelta(days=3)),
+                    Ticket(id=5, ticket_code="TK-2027-NAM-STU01", booking_id=105, ticket_index=1, event_id="2", ticket_type_id="6", seat_id="A01", owner_user_id="5", owner_name="Lê Hoàng Nam", status="ISSUED", qr_version=1, issued_at=now - timedelta(hours=12)),
+                ])
+                db.flush()
+                db.add(TicketTransfer(ticket_id=3, from_user_id="5", to_user_id="4", to_owner_name="Trần Thị Bích", transferred_at=now - timedelta(hours=4)))
+                db.add_all([
+                    CheckinLog(ticket_id=2, ticket_code="TK-2027-AN-FAN01", event_id="1", staff_id="7", result="SUCCESS", scanned_at=now - timedelta(hours=1)),
+                    CheckinLog(ticket_id=2, ticket_code="TK-2027-AN-FAN01", event_id="1", staff_id="8", result="ALREADY_CHECKED_IN", scanned_at=now - timedelta(minutes=50)),
+                    CheckinLog(ticket_id=4, ticket_code="TK-2027-AN-CANCEL", event_id="1", staff_id="7", result="CANCELLED", scanned_at=now - timedelta(minutes=30)),
+                ])
+                db.commit()
+        except Exception:
+            db.rollback()
+
+
+seed_initial_ticket_data()
+
 INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "")
+IDENTITY_SERVICE_URL = os.getenv("IDENTITY_SERVICE_URL", "http://localhost:8001").rstrip("/")
+EVENT_SERVICE_URL = os.getenv("EVENT_SERVICE_URL", "http://localhost:8002").rstrip("/")
 NOTIFICATION_SERVICE_URL = os.getenv("NOTIFICATION_SERVICE_URL", "http://localhost:8006").rstrip("/")
 
 app = FastAPI(title="Ticket Service")
@@ -99,28 +130,35 @@ def tickets_of_booking(db: Session, booking_id: int):
 
 
 def lookup_user_email(db: Session, user_id: str) -> Optional[str]:
+    """Lấy email khách hàng từ Identity Service qua REST nội bộ (Database-per-Service)."""
     try:
-        from sqlalchemy import text
-        row = db.execute(
-            text("SELECT email FROM identity_db.users WHERE id = :uid LIMIT 1"),
-            {"uid": user_id},
-        ).fetchone()
-        if row and row[0]:
-            return str(row[0])
+        import requests
+        resp = requests.get(
+            f"{IDENTITY_SERVICE_URL}/internal/users/{user_id}",
+            headers={"x-internal-key": INTERNAL_API_KEY},
+            timeout=3,
+        )
+        if resp.status_code == 200:
+            email = (resp.json() or {}).get("email")
+            if email:
+                return str(email)
     except Exception:
         pass
     return None
 
 
 def lookup_event_title(db: Session, event_id: str) -> str:
+    """Lấy tên sự kiện qua REST từ Event Service (endpoint công khai /api/v1/events/{id})."""
     try:
-        from sqlalchemy import text
-        row = db.execute(
-            text("SELECT title FROM event_db.events WHERE id = :eid LIMIT 1"),
-            {"eid": event_id},
-        ).fetchone()
-        if row and row[0]:
-            return str(row[0])
+        import requests
+        resp = requests.get(
+            f"{EVENT_SERVICE_URL}/api/v1/events/{event_id}",
+            timeout=3,
+        )
+        if resp.status_code == 200:
+            title = (resp.json() or {}).get("title")
+            if title:
+                return str(title)
     except Exception:
         pass
     return f"Sự kiện #{event_id}"
