@@ -1,3 +1,6 @@
+from dotenv import load_dotenv
+
+from event_service import db; load_dotenv()
 import sys
 if sys.platform == "win32":
     import asyncio
@@ -37,6 +40,7 @@ MAX_PER_ORDER = {"STUDENT": 4}
 
 TICKET_SERVICE_URL = os.getenv("TICKET_SERVICE_URL", "http://localhost:8005").rstrip("/")
 INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "f26c8942b5fc04b2bec53437a0c1c9c42b6a9fbc2a363c5b")
+NOTIFICATION_SERVICE_URL = os.getenv("NOTIFICATION_SERVICE_URL", "http://localhost:8006").rstrip("/")
 
 
 def lookup_owner_name(db: Session, user_id: str) -> str:
@@ -104,6 +108,62 @@ def cancel_tickets_for_booking(booking_id: int):
                     )
     except Exception as e:
         print(f"[Booking->Ticket] Không thể hủy vé của đơn #{booking_id}: {e}")
+
+def lookup_user_contact(db: Session, user_id: str) -> tuple[Optional[str], str]:
+    try:
+        from sqlalchemy import text
+        row = db.execute(
+            text("SELECT email, full_name FROM identity_db.users WHERE id = :uid LIMIT 1"),
+            {"uid": user_id},
+        ).fetchone()
+        if row:
+            return (row[0], str(row[1] or f"Khách hàng #{user_id}"))
+    except Exception:
+        pass
+    return (None, f"Khách hàng #{user_id}")
+
+
+def lookup_event_title(db: Session, event_id: str) -> str:
+    try:
+        from sqlalchemy import text
+        row = db.execute(
+            text("SELECT title FROM event_db.events WHERE id = :eid LIMIT 1"),
+            {"eid": event_id},
+        ).fetchone()
+        if row and row[0]:
+            return str(row[0])
+    except Exception:
+        pass
+    return f"Sự kiện #{event_id}"
+
+
+def send_notification(
+    template_code: str,
+    recipient_email: Optional[str],
+    recipient_user_id: str,
+    event_reference_id: str,
+    dedupe_key: str,
+    variables: dict,
+):
+    if not recipient_email:
+        return
+    try:
+        import requests
+        requests.post(
+            f"{NOTIFICATION_SERVICE_URL}/api/v1/notifications/send",
+            headers={"x-internal-key": INTERNAL_API_KEY},
+            json={
+                "template_code": template_code,
+                "recipient_email": recipient_email,
+                "recipient_user_id": str(recipient_user_id),
+                "event_reference_id": str(event_reference_id),
+                "dedupe_key": dedupe_key,
+                "variables": variables,
+            },
+            timeout=3,
+        )
+    except Exception as e:
+        print(f"[Booking->Notification] Không gửi được {template_code}: {e}")
 
 
 # ---------- Schemas (dữ liệu client gửi lên) ----------
@@ -305,6 +365,27 @@ def hold(req: HoldRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=409, detail="Hệ thống đang bận, vui lòng thử lại!")
 
     db.refresh(booking)
+    email, user_name = lookup_user_contact(db, req.user_id)
+    event_title = lookup_event_title(db, req.event_id)
+    seats_text = ", ".join(
+        i.seat_id if i.seat_id else f"{i.ticket_type_id} x{i.quantity}"
+        for i in items
+    )
+    send_notification(
+        template_code="BOOKING_HELD",
+        recipient_email=email,
+        recipient_user_id=req.user_id,
+        event_reference_id=str(booking.id),
+        dedupe_key=f"BOOKING_HELD:{booking.id}",
+        variables={
+            "user_name": user_name,
+            "event_title": event_title,
+            "booking_id": booking.id,
+            "seats_text": seats_text,
+            "total_amount": float(booking.total_amount),
+            "expires_at": booking.expires_at.strftime("%H:%M %d/%m/%Y"),
+        },
+    )
     return {
         "status": "success",
         "message": f"Giữ chỗ thành công trong {HOLD_MINUTES} phút.",
@@ -466,6 +547,20 @@ def update_booking_status(booking_id: int, status: PaymentResult, db: Session = 
                 )
             db.commit()
             cancel_tickets_for_booking(booking_id)
+            email, user_name = lookup_user_contact(db, str(booking.user_id))
+            send_notification(
+                template_code="PAYMENT_REFUNDED",
+                recipient_email=email,
+                recipient_user_id=str(booking.user_id),
+                event_reference_id=str(booking.id),
+                dedupe_key=f"PAYMENT_REFUNDED:{booking.id}",
+                variables={
+                    "user_name": user_name,
+                    "booking_id": booking.id,
+                    "refund_amount": float(booking.total_amount),
+                    "reason": "Đơn hàng đã được hủy và hoàn tiền",
+                },
+            )
             return {"status": "success", "message": "Đã hủy đơn hoàn tiền, trả ghế và vô hiệu hóa vé QR."}
 
     # Thanh toán đến trễ: đơn đã hết hạn -> trả ghế/vé về kho, báo cần hoàn tiền

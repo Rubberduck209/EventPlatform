@@ -30,6 +30,7 @@ load_dotenv()
 Base.metadata.create_all(bind=engine)
 
 INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "")
+NOTIFICATION_SERVICE_URL = os.getenv("NOTIFICATION_SERVICE_URL", "http://localhost:8006").rstrip("/")
 
 app = FastAPI(title="Ticket Service")
 
@@ -95,6 +96,68 @@ def tickets_of_booking(db: Session, booking_id: int):
         .order_by(Ticket.ticket_index)
         .all()
     )
+
+
+def lookup_user_email(db: Session, user_id: str) -> Optional[str]:
+    try:
+        from sqlalchemy import text
+        row = db.execute(
+            text("SELECT email FROM identity_db.users WHERE id = :uid LIMIT 1"),
+            {"uid": user_id},
+        ).fetchone()
+        if row and row[0]:
+            return str(row[0])
+    except Exception:
+        pass
+    return None
+
+
+def lookup_event_title(db: Session, event_id: str) -> str:
+    try:
+        from sqlalchemy import text
+        row = db.execute(
+            text("SELECT title FROM event_db.events WHERE id = :eid LIMIT 1"),
+            {"eid": event_id},
+        ).fetchone()
+        if row and row[0]:
+            return str(row[0])
+    except Exception:
+        pass
+    return f"Sự kiện #{event_id}"
+
+
+def send_ticket_issued_notification(db: Session, req: IssueRequest, tickets: list[Ticket]):
+    email = lookup_user_email(db, req.owner_user_id)
+    if not email:
+        return
+    try:
+        import requests
+        requests.post(
+            f"{NOTIFICATION_SERVICE_URL}/api/v1/notifications/send",
+            headers={"x-internal-key": INTERNAL_API_KEY},
+            json={
+                "template_code": "TICKET_ISSUED",
+                "recipient_email": email,
+                "recipient_user_id": str(req.owner_user_id),
+                "event_reference_id": str(req.booking_id),
+                "dedupe_key": f"TICKET_ISSUED:{req.booking_id}",
+                "variables": {
+                    "user_name": req.owner_name,
+                    "event_title": lookup_event_title(db, req.event_id),
+                    "tickets": [
+                        {
+                            "ticket_code": t.ticket_code,
+                            "ticket_type_id": t.ticket_type_id,
+                            "seat_id": t.seat_id,
+                        }
+                        for t in tickets
+                    ],
+                },
+            },
+            timeout=3,
+        )
+    except Exception as e:
+        print(f"[Ticket->Notification] Không gửi được TICKET_ISSUED cho đơn #{req.booking_id}: {e}")
 
 
 @app.get("/health")
@@ -163,6 +226,7 @@ def issue_tickets(req: IssueRequest, response: Response, db: Session = Depends(g
 
     for t in tickets:
         db.refresh(t)
+    send_ticket_issued_notification(db, req, tickets)
     return {
         "status": "success",
         "already_issued": False,
