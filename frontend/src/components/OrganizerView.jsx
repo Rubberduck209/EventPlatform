@@ -1,23 +1,29 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../api';
 import ToastNotification from './ToastNotification';
+import OrganizerRevenueTab from './OrganizerRevenueTab';
+import DateTimePicker, { formatDateTimeVN, toLocalInputDateTime } from './DateTimePicker';
+import {
+  ActivityIcon,
+  BuildingIcon,
+  CalendarIcon,
+  ChartBarIcon,
+  ClockIcon,
+  FileEditIcon,
+  GridMapIcon,
+  LogOutIcon,
+  TicketIcon,
+  UsersIcon,
+} from './Icons';
 
 const cleanName = (val) => (val ? String(val).replace(/\s*\([^)]*\)/g, '').trim() : '');
 
-const toLocalInputDateTime = (dtValue) => {
-  if (!dtValue) return '';
-  const d = new Date(dtValue);
-  if (Number.isNaN(d.getTime())) return '';
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
-
 // Nhãn trạng thái chỉ đọc theo đúng trình tự vòng đời sự kiện:
-// Bản nháp -> (nhấn Publish) -> Công bố -> (tới giờ) -> Đang diễn ra -> (qua giờ) -> Đã kết thúc | (hủy xong) -> Đang hủy
+// Bản nháp -> (nhấn Publish) -> Công bố -> (tới giờ) -> Đang diễn ra -> (qua giờ) -> Đã kết thúc | (hủy xong) -> Đã hủy
 const getEventStatusBadge = (ev) => {
   if (!ev) return { key: 'DRAFT', label: 'Bản nháp', bg: '#f1f5f9', color: '#475569', border: '#cbd5e1' };
   if (ev.status === 'CANCELLED') {
-    return { key: 'CANCELLED', label: 'Đang hủy', bg: '#fef2f2', color: '#dc2626', border: '#fecaca' };
+    return { key: 'CANCELLED', label: 'Đã hủy', bg: '#fef2f2', color: '#dc2626', border: '#fecaca' };
   }
   if (ev.status === 'DRAFT') {
     return { key: 'DRAFT', label: 'Bản nháp', bg: '#f1f5f9', color: '#475569', border: '#cbd5e1' };
@@ -122,7 +128,6 @@ export default function OrganizerView({ user, onLogout }) {
   const [ttName, setTtName] = useState('');
   const [ttBasePrice, setTtBasePrice] = useState('');
   const [ttMaxPerOrder, setTtMaxPerOrder] = useState(4);
-  const [ttStudentDomain, setTtStudentDomain] = useState('');
   const [ttTotalQty, setTtTotalQty] = useState(50);
   const [ttSaleStartTime, setTtSaleStartTime] = useState('');
   const [ttSaleEndTime, setTtSaleEndTime] = useState('');
@@ -423,10 +428,9 @@ export default function OrganizerView({ user, onLogout }) {
     setCancelSubmitting(true);
     setMsg({ text: '', type: '' });
     try {
-      // 1. Xác thực 3 lớp (Tên sự kiện + Mã OTP 6 số + Mật khẩu tài khoản Organizer) và hủy sự kiện
+      // 1. Xác thực (Tên sự kiện + Mật khẩu tài khoản Organizer) và hủy sự kiện
       await api.cancelEventVerified(cancelModalEvent.id, {
         password: cancelPassword,
-        otp_code: cancelOtp.trim(),
         confirm_title: cancelConfirmTitle.trim(),
         reason: cancelReason.trim(),
       });
@@ -647,7 +651,6 @@ export default function OrganizerView({ user, onLogout }) {
     setTtBasePrice(tt.current_price != null ? tt.current_price : '');
     setTtTotalQty(tt.total_quantity);
     setTtMaxPerOrder(tt.max_per_order || 4);
-    setTtStudentDomain(tt.student_email_domain || '');
     setTtSaleStartTime(toLocalInputDateTime(tt.sale_start_time || tt.created_at || new Date()));
     setTtSaleEndTime(toLocalInputDateTime(tt.sale_end_time || selectedEventDetail?.start_time));
   };
@@ -656,7 +659,6 @@ export default function OrganizerView({ user, onLogout }) {
     setEditingTicketType(null);
     setTtName('');
     setTtBasePrice('');
-    setTtStudentDomain('');
     setTtSaleStartTime(toLocalInputDateTime(new Date()));
     setTtSaleEndTime(selectedEventDetail?.start_time ? toLocalInputDateTime(selectedEventDetail.start_time) : '');
   };
@@ -684,15 +686,11 @@ export default function OrganizerView({ user, onLogout }) {
     setTtLoading(true);
     setMsg({ text: '', type: '' });
     try {
-      const studentDomainClean = ttStudentDomain.trim();
-
       if (editingTicketType) {
         const updated = await api.updateTicketType(editingTicketType.id, {
           name: ttName.trim(),
           base_price: Number(ttBasePrice),
           max_per_order: Number(ttMaxPerOrder),
-          is_student_only: Boolean(studentDomainClean),
-          student_email_domain: studentDomainClean || '',
           total_quantity: Number(ttTotalQty),
           sale_start_time: saleStartObj.toISOString(),
           sale_end_time: saleEndObj ? saleEndObj.toISOString() : null
@@ -718,8 +716,6 @@ export default function OrganizerView({ user, onLogout }) {
           name: ttName.trim(),
           base_price: Number(ttBasePrice),
           max_per_order: Number(ttMaxPerOrder),
-          is_student_only: Boolean(studentDomainClean),
-          student_email_domain: studentDomainClean || null,
           total_quantity: Number(ttTotalQty),
           sale_start_time: saleStartObj.toISOString(),
           sale_end_time: saleEndObj ? saleEndObj.toISOString() : null,
@@ -888,92 +884,141 @@ export default function OrganizerView({ user, onLogout }) {
     <div className="layout-organizer" style={{ minHeight: '100vh' }}>
       <aside className="organizer-aside">
         <div>
-          {/* Logo & Thẻ định danh Ban tổ chức */}
-          <div style={{ padding: '0 0.25rem 1.25rem', borderBottom: '1px solid var(--border)', marginBottom: '1.25rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.85rem' }}>
-              <div style={{ width: 34, height: 34, borderRadius: 8, background: 'linear-gradient(135deg, #2563eb, #1d4ed8)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: '1.15rem', boxShadow: '0 2px 6px rgba(37,99,235,0.3)' }}>
-                🎟️
+          {/* Logo & Thẻ Ban tổ chức gọn */}
+          <div style={{ padding: '0 0.15rem 1.05rem', borderBottom: '1px solid rgba(255, 255, 255, 0.12)', marginBottom: '1rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.9rem' }}>
+              <div
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 8,
+                  background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#ffffff',
+                  fontSize: '0.85rem',
+                  fontWeight: 800,
+                  letterSpacing: '-0.03em',
+                }}
+              >
+                EH
               </div>
-              <div>
-                <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#1e293b', letterSpacing: '0.04em' }}>
-                  EVENTHUB STUDIO
-                </div>
-                <div style={{ fontSize: '0.68rem', color: '#2563eb', fontWeight: 600 }}>
-                  ORGANIZER WORKBENCH
-                </div>
+              <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#ffffff' }}>
+                EventHub Studio
               </div>
             </div>
 
-            {/* Thẻ định danh Tổ chức (Organization Identity Card) */}
-            <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: '0.65rem 0.8rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
-                <span style={{ fontSize: '0.68rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 700 }}>
-                  🏢 Ban tổ chức
-                </span>
-                <span style={{ fontSize: '0.65rem', background: '#dcfce7', color: '#15803d', padding: '0.1rem 0.4rem', borderRadius: 4, fontWeight: 700 }}>
-                  Đang hoạt động
-                </span>
-              </div>
-              <div style={{ fontSize: '0.98rem', fontWeight: 800, color: '#0f172a' }}>
+            <div
+              style={{
+                background: 'rgba(255, 255, 255, 0.07)',
+                border: '1px solid rgba(255, 255, 255, 0.14)',
+                borderRadius: 9,
+                padding: '0.65rem 0.8rem',
+              }}
+            >
+              <div style={{ fontSize: '0.88rem', fontWeight: 700, color: '#ffffff', lineHeight: 1.3 }}>
                 {orgDisplayName}
               </div>
-              <div style={{ fontSize: '0.7rem', color: '#64748b', marginTop: 2 }}>
-                ID Tổ chức: #{user.id ? `ORG-${String(user.id).padStart(3, '0')}` : 'ORG-001'}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
+                <span style={{ fontSize: '0.72rem', color: '#93c5fd', fontFamily: 'monospace', fontWeight: 600 }}>
+                  {user.id ? `ORG-${String(user.id).padStart(3, '0')}` : 'ORG-001'}
+                </span>
+                <span
+                  style={{
+                    fontSize: '0.64rem',
+                    background: 'rgba(34, 197, 94, 0.2)',
+                    color: '#86efac',
+                    padding: '0.08rem 0.42rem',
+                    borderRadius: 999,
+                    fontWeight: 700,
+                  }}
+                >
+                  Hoạt động
+                </span>
               </div>
             </div>
           </div>
 
-          <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0 0.5rem 0.4rem' }}>
-            Menu Quản lý
-          </div>
           <button
             type="button"
             className={`organizer-menu-btn ${section === 'events' ? 'active' : ''}`}
             onClick={() => setSection('events')}
           >
-            <span style={{ fontSize: '1.1rem' }}>📅</span>
-            <span>Quản lý Sự kiện</span>
+            <CalendarIcon size={17} />
+            <span>Sự kiện</span>
           </button>
           <button
             type="button"
             className={`organizer-menu-btn ${section === 'config' ? 'active' : ''}`}
             onClick={() => setSection('config')}
           >
-            <span style={{ fontSize: '1.1rem' }}>🗺️</span>
-            <span>Sơ đồ ghế & Giá vé</span>
+            <GridMapIcon size={17} />
+            <span>Sơ đồ &amp; Giá vé</span>
           </button>
           <button
             type="button"
             className={`organizer-menu-btn ${section === 'staff' ? 'active' : ''}`}
             onClick={() => setSection('staff')}
           >
-            <span style={{ fontSize: '1.1rem' }}>👥</span>
-            <span>Nhân sự & Soát vé</span>
+            <UsersIcon size={17} />
+            <span>Nhân sự</span>
+          </button>
+          <button
+            type="button"
+            className={`organizer-menu-btn ${section === 'reports' ? 'active' : ''}`}
+            onClick={() => setSection('reports')}
+          >
+            <ChartBarIcon size={17} />
+            <span>Doanh thu</span>
           </button>
         </div>
 
         {/* User Profile Card */}
-        <div style={{ padding: '0.85rem', background: '#f8fafc', borderRadius: 10, border: '1px solid #e2e8f0', fontSize: '0.8rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.65rem' }}>
-            <div style={{ width: 34, height: 34, borderRadius: '50%', background: '#dbeafe', color: '#1d4ed8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.85rem' }}>
+        <div
+          style={{
+            padding: '0.85rem',
+            background: 'rgba(255, 255, 255, 0.06)',
+            borderRadius: 10,
+            border: '1px solid rgba(255, 255, 255, 0.12)',
+            fontSize: '0.8rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.7rem' }}>
+            <div
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: '50%',
+                background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)',
+                color: '#ffffff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: 800,
+                fontSize: '0.85rem',
+                flexShrink: 0,
+              }}
+            >
               {(cleanName(user.full_name) || user.email || 'O')[0].toUpperCase()}
             </div>
             <div style={{ overflow: 'hidden' }}>
-              <div style={{ fontWeight: 700, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>
+              <div style={{ fontWeight: 700, color: '#ffffff', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>
                 {cleanName(user.full_name)}
               </div>
-              <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>
+              <div style={{ color: '#94a3b8', fontSize: '0.72rem', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>
                 {user.email}
               </div>
             </div>
           </div>
           <button
             type="button"
-            className="btn btn-outline"
+            className="organizer-logout-btn"
+            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}
             onClick={onLogout}
-            style={{ width: '100%', padding: '0.35rem', fontSize: '0.76rem', color: '#dc2626', borderColor: '#fca5a5' }}
           >
-            Đăng xuất
+            <LogOutIcon size={14} />
+            <span>Đăng xuất</span>
           </button>
         </div>
       </aside>
@@ -984,6 +1029,21 @@ export default function OrganizerView({ user, onLogout }) {
         {/* ==================== MỤC 1: DANH SÁCH SỰ KIỆN ==================== */}
         {section === 'events' && (
           <div>
+            <div className="organizer-hero-banner" style={{ padding: '1.15rem 1.5rem' }}>
+              <h1 style={{ fontSize: '1.35rem', fontWeight: 800, letterSpacing: '-0.02em' }}>
+                Quản lý Sự kiện
+              </h1>
+              <button
+                type="button"
+                className="btn landing-btn-light"
+                onClick={() => {
+                  setEventsTab('active');
+                  setShowCreateEventForm(true);
+                }}
+              >
+                + Tạo sự kiện
+              </button>
+            </div>
             {/* KPI Overview Cards */}
             <div className="org-kpi-grid">
               <div className="org-kpi-card">
@@ -991,32 +1051,26 @@ export default function OrganizerView({ user, onLogout }) {
                   <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                     Tổng sự kiện
                   </div>
-                  <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', marginTop: '0.15rem' }}>
+                  <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', marginTop: '0.1rem' }}>
                     {myEvents.length}
                   </div>
-                  <div style={{ fontSize: '0.72rem', color: '#2563eb', fontWeight: 600, marginTop: 2 }}>
-                    Mã #1 - #{myEvents.length || 1}
-                  </div>
                 </div>
-                <div style={{ width: 46, height: 46, borderRadius: 12, background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.5rem', boxShadow: '0 2px 5px rgba(37,99,235,0.12)' }}>
-                  🎪
+                <div style={{ width: 42, height: 42, borderRadius: 10, background: '#eff6ff', color: '#2563eb', border: '1px solid #dbeafe', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <CalendarIcon size={19} />
                 </div>
               </div>
 
               <div className="org-kpi-card">
                 <div>
                   <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                    Đang hoạt động
+                    Hoạt động
                   </div>
-                  <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#16a34a', marginTop: '0.15rem' }}>
+                  <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#16a34a', marginTop: '0.1rem' }}>
                     {activeEvents.length}
                   </div>
-                  <div style={{ fontSize: '0.72rem', color: '#16a34a', fontWeight: 600, marginTop: 2 }}>
-                    Đang diễn ra
-                  </div>
                 </div>
-                <div style={{ width: 46, height: 46, borderRadius: 12, background: '#dcfce7', color: '#16a34a', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.5rem', boxShadow: '0 2px 5px rgba(22,163,74,0.12)' }}>
-                  🟢
+                <div style={{ width: 42, height: 42, borderRadius: 10, background: '#f0fdf4', color: '#16a34a', border: '1px solid #dcfce7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <ActivityIcon size={19} />
                 </div>
               </div>
 
@@ -1025,15 +1079,12 @@ export default function OrganizerView({ user, onLogout }) {
                   <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                     Bản nháp
                   </div>
-                  <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#475569', marginTop: '0.15rem' }}>
+                  <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#475569', marginTop: '0.1rem' }}>
                     {activeEvents.filter(e => e.status === 'DRAFT').length}
                   </div>
-                  <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600, marginTop: 2 }}>
-                    Chưa công bố
-                  </div>
                 </div>
-                <div style={{ width: 46, height: 46, borderRadius: 12, background: '#f1f5f9', color: '#475569', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.5rem' }}>
-                  📝
+                <div style={{ width: 42, height: 42, borderRadius: 10, background: '#f8fafc', color: '#475569', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <FileEditIcon size={19} />
                 </div>
               </div>
 
@@ -1042,184 +1093,241 @@ export default function OrganizerView({ user, onLogout }) {
                   <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                     Đang mở bán
                   </div>
-                  <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#2563eb', marginTop: '0.15rem' }}>
+                  <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#2563eb', marginTop: '0.1rem' }}>
                     {activeEvents.filter(e => e.status === 'ON_SALE').length}
                   </div>
-                  <div style={{ fontSize: '0.72rem', color: '#2563eb', fontWeight: 600, marginTop: 2 }}>
-                    Khách có thể mua
-                  </div>
                 </div>
-                <div style={{ width: 46, height: 46, borderRadius: 12, background: '#dbeafe', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.5rem', boxShadow: '0 2px 5px rgba(37,99,235,0.12)' }}>
-                  🎟️
+                <div style={{ width: 42, height: 42, borderRadius: 10, background: '#eff6ff', color: '#2563eb', border: '1px solid #dbeafe', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <TicketIcon size={19} />
                 </div>
               </div>
             </div>
 
             <div className="card">
               <div className="card-header" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
-                <div>
-                  <span className="card-title" style={{ fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    <span>Quản lý Sự kiện</span>
-                    <span style={{ fontSize: '0.74rem', background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', padding: '0.15rem 0.55rem', borderRadius: 999, fontWeight: 700 }}>
-                      🏢 {orgDisplayName}
-                    </span>
-                  </span>
-                  <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 2 }}>
-                    Danh sách sự kiện của tổ chức
-                  </p>
-                </div>
-                <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                  <div style={{ display: 'flex', gap: '0.35rem', background: 'var(--bg-page)', padding: 4, borderRadius: 8, border: '1px solid var(--border)' }}>
-                    <button
-                      type="button"
-                      className={`portal-switch-btn ${eventsTab === 'active' ? 'active' : ''}`}
-                      onClick={() => setEventsTab('active')}
-                    >
-                      Đang hoạt động ({activeEvents.length})
-                    </button>
-                    <button
-                      type="button"
-                      className={`portal-switch-btn ${eventsTab === 'cancelled' ? 'active' : ''}`}
-                      onClick={() => setEventsTab('cancelled')}
-                    >
-                      Đã hủy ({cancelledEventsThisMonth.length})
-                    </button>
-                  </div>
-
-                  {eventsTab === 'active' && (
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => setShowCreateEventForm(!showCreateEventForm)}
-                      style={{ boxShadow: '0 2px 8px rgba(37,99,235,0.25)', fontWeight: 700 }}
-                    >
-                      {showCreateEventForm ? 'Đóng' : '+ Tạo sự kiện'}
-                    </button>
-                  )}
+                <div style={{ display: 'flex', gap: '0.35rem', background: 'var(--bg-page)', padding: 4, borderRadius: 8, border: '1px solid var(--border)' }}>
+                  <button
+                    type="button"
+                    className={`portal-switch-btn ${eventsTab === 'active' ? 'active' : ''}`}
+                    onClick={() => setEventsTab('active')}
+                  >
+                    Hoạt động ({activeEvents.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`portal-switch-btn ${eventsTab === 'cancelled' ? 'active' : ''}`}
+                    onClick={() => setEventsTab('cancelled')}
+                  >
+                    Đã hủy ({cancelledEventsThisMonth.length})
+                  </button>
                 </div>
               </div>
 
-            {eventsTab === 'active' && showCreateEventForm && (
-              <form
-                onSubmit={handleCreateEvent}
-                style={{
-                  marginBottom: '1.5rem',
-                  padding: '1.25rem',
-                  background: 'var(--bg-page)',
-                  borderRadius: 8,
-                  border: '1px solid var(--border)'
-                }}
-              >
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '0.85rem', marginBottom: '0.85rem' }}>
-                  <div>
-                    <label className="form-label">Danh mục</label>
-                    <select
-                      required
-                      className="form-input"
-                      value={evCategoryId}
-                      onChange={(e) => setEvCategoryId(e.target.value)}
+            {showCreateEventForm && (
+              <div className="modal-overlay">
+                <div
+                  className="modal-content auth-modal-box"
+                  style={{ maxWidth: 640, width: '94%', padding: 0, overflow: 'hidden', maxHeight: '92vh', display: 'flex', flexDirection: 'column' }}
+                >
+                  {/* Header Navy-Blue gọn */}
+                  <div
+                    style={{
+                      padding: '1.15rem 1.5rem',
+                      background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #1d4ed8 100%)',
+                      color: '#ffffff',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '0.75rem',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                      <h3 style={{ fontSize: '1.1rem', fontWeight: 800, margin: 0 }}>Tạo sự kiện mới</h3>
+                      <span
+                        style={{
+                          fontSize: '0.7rem',
+                          fontWeight: 700,
+                          background: 'rgba(255, 255, 255, 0.16)',
+                          color: '#e2e8f0',
+                          border: '1px solid rgba(255, 255, 255, 0.24)',
+                          padding: '0.15rem 0.55rem',
+                          borderRadius: 999,
+                        }}
+                      >
+                        Bản nháp
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => !evLoading && setShowCreateEventForm(false)}
+                      title="Đóng"
+                      aria-label="Đóng"
+                      style={{
+                        width: 30,
+                        height: 30,
+                        borderRadius: 8,
+                        border: 'none',
+                        background: 'rgba(255, 255, 255, 0.14)',
+                        color: '#ffffff',
+                        fontSize: '1.2rem',
+                        lineHeight: 1,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
                     >
-                      {categories.map((c) => (
-                        <option key={c.id} value={c.id}>{c.name}</option>
-                      ))}
-                    </select>
+                      &times;
+                    </button>
                   </div>
-                  <div>
-                    <label className="form-label">Tên sự kiện</label>
-                    <input
-                      type="text"
-                      required
-                      className="form-input"
-                      placeholder="Nhập tên sự kiện"
-                      value={evTitle}
-                      onChange={(e) => setEvTitle(e.target.value)}
-                    />
-                  </div>
-                </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '0.85rem', marginBottom: '0.85rem' }}>
-                  <div>
-                    <label className="form-label">Địa điểm</label>
-                    <input
-                      type="text"
-                      required
-                      className="form-input"
-                      placeholder="Tên hội trường / sân vận động"
-                      value={evVenueName}
-                      onChange={(e) => setEvVenueName(e.target.value)}
-                    />
-                  </div>
-                  <div>
-                    <label className="form-label">Địa chỉ</label>
-                    <input
-                      type="text"
-                      required
-                      className="form-input"
-                      placeholder="Số nhà, đường, quận/huyện"
-                      value={evVenueAddr}
-                      onChange={(e) => setEvVenueAddr(e.target.value)}
-                    />
-                  </div>
-                  <div>
-                    <label className="form-label">Bắt đầu</label>
-                    <input
-                      type="datetime-local"
-                      required
-                      className="form-input"
-                      value={evStartTime}
-                      onChange={(e) => setEvStartTime(e.target.value)}
-                    />
-                  </div>
-                  <div>
-                    <label className="form-label">Kết thúc</label>
-                    <input
-                      type="datetime-local"
-                      required
-                      className="form-input"
-                      value={evEndTime}
-                      onChange={(e) => setEvEndTime(e.target.value)}
-                    />
-                  </div>
-                </div>
+                  <form onSubmit={handleCreateEvent} style={{ padding: '1.35rem 1.5rem', overflowY: 'auto' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.65fr', gap: '0.85rem', marginBottom: '0.9rem' }}>
+                      <div>
+                        <label className="form-label">Danh mục</label>
+                        <select
+                          required
+                          className="form-input"
+                          style={{ height: 40 }}
+                          value={evCategoryId}
+                          onChange={(e) => setEvCategoryId(e.target.value)}
+                        >
+                          {categories.map((c) => (
+                            <option key={c.id} value={c.id}>{c.name}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="form-label">Tên sự kiện</label>
+                        <input
+                          type="text"
+                          required
+                          className="form-input"
+                          style={{ height: 40 }}
+                          placeholder="VD: Đêm nhạc Sinh viên TDTU 2027"
+                          value={evTitle}
+                          onChange={(e) => setEvTitle(e.target.value)}
+                        />
+                      </div>
+                    </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr auto', gap: '0.85rem', alignItems: 'end' }}>
-                  <div>
-                    <label className="form-label">Mô tả ngắn</label>
-                    <input
-                      type="text"
-                      className="form-input"
-                      placeholder="Giới thiệu chương trình"
-                      value={evDesc}
-                      onChange={(e) => setEvDesc(e.target.value)}
-                    />
-                  </div>
-                  <div>
-                    <label className="form-label">Chính sách hoàn vé</label>
-                    <input
-                      type="text"
-                      className="form-input"
-                      placeholder="VD: Trước 7 ngày"
-                      value={evRefundPolicy}
-                      onChange={(e) => setEvRefundPolicy(e.target.value)}
-                    />
-                  </div>
-                  <button type="submit" className="btn btn-primary" disabled={evLoading}>
-                    {evLoading ? 'Đang lưu...' : 'Lưu sự kiện'}
-                  </button>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem', marginBottom: '0.9rem' }}>
+                      <div>
+                        <label className="form-label">Địa điểm</label>
+                        <input
+                          type="text"
+                          required
+                          className="form-input"
+                          style={{ height: 40 }}
+                          placeholder="Hội trường / sân vận động"
+                          value={evVenueName}
+                          onChange={(e) => setEvVenueName(e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <label className="form-label">Địa chỉ</label>
+                        <input
+                          type="text"
+                          required
+                          className="form-input"
+                          style={{ height: 40 }}
+                          placeholder="Số nhà, đường, quận/huyện"
+                          value={evVenueAddr}
+                          onChange={(e) => setEvVenueAddr(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem', marginBottom: '0.9rem' }}>
+                      <div style={{ padding: '0.75rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10 }}>
+                        <label className="form-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#1e293b', marginBottom: '0.45rem' }}>
+                          <ClockIcon size={13} />
+                          <span>Bắt đầu</span>
+                        </label>
+                        <DateTimePicker
+                          required
+                          compact
+                          value={evStartTime}
+                          defaultTime="08:00"
+                          onChange={setEvStartTime}
+                        />
+                      </div>
+                      <div style={{ padding: '0.75rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10 }}>
+                        <label className="form-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#1e293b', marginBottom: '0.45rem' }}>
+                          <ClockIcon size={13} />
+                          <span>Kết thúc</span>
+                        </label>
+                        <DateTimePicker
+                          required
+                          compact
+                          value={evEndTime}
+                          defaultTime="22:00"
+                          onChange={setEvEndTime}
+                        />
+                      </div>
+                    </div>
+
+                    <div style={{ marginBottom: '0.9rem' }}>
+                      <label className="form-label">Mô tả ngắn</label>
+                      <textarea
+                        rows={2}
+                        className="form-input"
+                        style={{ resize: 'vertical', minHeight: 60 }}
+                        placeholder="Giới thiệu ngắn gọn về sự kiện..."
+                        value={evDesc}
+                        onChange={(e) => setEvDesc(e.target.value)}
+                      />
+                    </div>
+
+                    <div style={{ marginBottom: '1.25rem' }}>
+                      <label className="form-label">Chính sách hoàn vé</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        style={{ height: 40 }}
+                        placeholder="VD: Hoàn 100% trước 7 ngày diễn ra"
+                        value={evRefundPolicy}
+                        onChange={(e) => setEvRefundPolicy(e.target.value)}
+                      />
+                    </div>
+
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'flex-end',
+                        gap: '0.6rem',
+                        paddingTop: '0.9rem',
+                        borderTop: '1px solid var(--border)',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        disabled={evLoading}
+                        onClick={() => setShowCreateEventForm(false)}
+                      >
+                        Hủy bỏ
+                      </button>
+                      <button type="submit" className="btn btn-blue" disabled={evLoading} style={{ minWidth: 130 }}>
+                        {evLoading ? 'Đang lưu...' : 'Lưu sự kiện'}
+                      </button>
+                    </div>
+                  </form>
                 </div>
-              </form>
+              </div>
             )}
 
             {eventsTab === 'active' ? (
+              <div style={{ overflowX: 'auto' }}>
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>ID</th>
+                    <th style={{ width: 58 }}>ID</th>
                     <th>Tên sự kiện</th>
                     <th>Địa điểm</th>
-                    <th>Thời gian</th>
-                    <th style={{ width: 170 }}>Trạng thái</th>
-                    <th style={{ textAlign: 'right' }}>Thao tác</th>
+                    <th style={{ width: 155 }}>Thời gian</th>
+                    <th style={{ width: 115 }}>Trạng thái</th>
+                    <th style={{ width: 220, textAlign: 'right' }}>Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1236,11 +1344,11 @@ export default function OrganizerView({ user, onLogout }) {
                           <span
                             style={{
                               display: 'inline-block',
-                              padding: '0.2rem 0.55rem',
+                              padding: '0.2rem 0.5rem',
                               background: '#eff6ff',
                               color: '#1d4ed8',
                               fontWeight: 700,
-                              fontSize: '0.8rem',
+                              fontSize: '0.78rem',
                               borderRadius: 6,
                               fontFamily: 'monospace',
                               border: '1px solid #bfdbfe'
@@ -1250,26 +1358,26 @@ export default function OrganizerView({ user, onLogout }) {
                           </span>
                         </td>
                         <td>
-                          <strong>{ev.title}</strong>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                          <div style={{ fontWeight: 700, color: 'var(--text-main)', lineHeight: 1.35 }}>{ev.title}</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 2 }}>
                             {ev.category_name || `Danh mục #${ev.category_id}`}
                           </div>
                         </td>
                         <td>
-                          <div style={{ fontWeight: 600 }}>{ev.venue_name}</div>
+                          <div style={{ fontWeight: 600, color: 'var(--text-main)', lineHeight: 1.35 }}>{ev.venue_name}</div>
                           {ev.venue_address && (
-                            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 2 }}>
-                              📍 {ev.venue_address}
+                            <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: 2, lineHeight: 1.35 }}>
+                              {ev.venue_address}
                             </div>
                           )}
                         </td>
-                        <td style={{ fontSize: '0.82rem' }}>
-                          <div>{new Date(ev.start_time).toLocaleString('vi-VN')}</div>
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                            Tạo: {new Date(ev.created_at).toLocaleDateString('vi-VN')}
+                        <td style={{ fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
+                          <div style={{ fontWeight: 600, color: 'var(--text-main)' }}>{formatDateTimeVN(ev.start_time)}</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                            → {formatDateTimeVN(ev.end_time)}
                           </div>
                         </td>
-                        <td>
+                        <td style={{ whiteSpace: 'nowrap' }}>
                           {(() => {
                             const st = getEventStatusBadge(ev);
                             return (
@@ -1278,7 +1386,7 @@ export default function OrganizerView({ user, onLogout }) {
                                   display: 'inline-block',
                                   padding: '0.24rem 0.65rem',
                                   borderRadius: 999,
-                                  fontSize: '0.76rem',
+                                  fontSize: '0.75rem',
                                   fontWeight: 700,
                                   background: st.bg,
                                   color: st.color,
@@ -1290,13 +1398,13 @@ export default function OrganizerView({ user, onLogout }) {
                             );
                           })()}
                         </td>
-                        <td style={{ textAlign: 'right' }}>
-                          <div style={{ display: 'inline-flex', gap: '0.4rem', alignItems: 'center' }}>
+                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          <div style={{ display: 'inline-flex', gap: '0.35rem', alignItems: 'center', flexWrap: 'nowrap' }}>
                             {ev.status === 'DRAFT' && (
                               <button
                                 type="button"
                                 className="btn btn-primary"
-                                style={{ padding: '0.32rem 0.7rem', fontSize: '0.78rem' }}
+                                style={{ padding: '0.34rem 0.7rem', fontSize: '0.78rem', whiteSpace: 'nowrap' }}
                                 onClick={() => handleStatusChange(ev.id, 'PUBLISHED')}
                               >
                                 Công bố
@@ -1305,19 +1413,19 @@ export default function OrganizerView({ user, onLogout }) {
                             <button
                               type="button"
                               className="btn btn-outline"
-                              style={{ padding: '0.32rem 0.75rem', fontSize: '0.78rem' }}
+                              style={{ padding: '0.34rem 0.72rem', fontSize: '0.78rem', whiteSpace: 'nowrap' }}
                               onClick={() => {
                                 setSelectedEventId(ev.id);
                                 setSection('config');
                               }}
                             >
-                              {ev.status === 'DRAFT' ? 'Sơ đồ & Vé →' : 'Xem sơ đồ →'}
+                              {ev.status === 'DRAFT' ? 'Sơ đồ & Vé' : 'Xem sơ đồ'}
                             </button>
                             {ev.status === 'DRAFT' ? (
                               <button
                                 type="button"
                                 className="btn btn-danger"
-                                style={{ padding: '0.32rem 0.65rem', fontSize: '0.78rem' }}
+                                style={{ padding: '0.34rem 0.65rem', fontSize: '0.78rem', whiteSpace: 'nowrap' }}
                                 onClick={() => handleDeleteEvent(ev)}
                               >
                                 Xóa
@@ -1328,7 +1436,7 @@ export default function OrganizerView({ user, onLogout }) {
                                 <button
                                   type="button"
                                   className="btn btn-danger"
-                                  style={{ padding: '0.32rem 0.65rem', fontSize: '0.78rem' }}
+                                  style={{ padding: '0.34rem 0.65rem', fontSize: '0.78rem', whiteSpace: 'nowrap' }}
                                   onClick={() => openCancelModal(ev)}
                                 >
                                   Hủy
@@ -1342,21 +1450,9 @@ export default function OrganizerView({ user, onLogout }) {
                   )}
                 </tbody>
               </table>
+              </div>
             ) : (
               <div>
-                <div
-                  style={{
-                    padding: '0.65rem 0.9rem',
-                    background: '#fef2f2',
-                    border: '1px solid #fecaca',
-                    borderRadius: 6,
-                    color: '#991b1b',
-                    fontSize: '0.82rem',
-                    marginBottom: '1rem'
-                  }}
-                >
-                  Sự kiện đã hủy trong tháng <strong>{currentMonthLabel}</strong> (đã hoàn tiền 100%).
-                </div>
                 <table className="data-table">
                   <thead>
                     <tr>
@@ -1404,8 +1500,11 @@ export default function OrganizerView({ user, onLogout }) {
                               </div>
                             </td>
                             <td>{ev.venue_name}</td>
-                            <td style={{ fontSize: '0.82rem', fontWeight: 600, color: '#dc2626' }}>
-                              {new Date(cancelTime).toLocaleString('vi-VN')}
+                            <td style={{ fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
+                              <div style={{ fontWeight: 600, color: '#dc2626' }}>Hủy lúc: {formatDateTimeVN(cancelTime)}</div>
+                              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                                Lịch SK: {formatDateTimeVN(ev.start_time)} → {formatDateTimeVN(ev.end_time)}
+                              </div>
                             </td>
                             <td style={{ fontSize: '0.82rem', maxWidth: 280 }}>
                               {ev.cancel_reason || 'Hủy theo quyết định từ Ban tổ chức'}
@@ -1423,7 +1522,7 @@ export default function OrganizerView({ user, onLogout }) {
                                   border: '1px solid #fecaca'
                                 }}
                               >
-                                Đang hủy
+                                Đã hủy
                               </span>
                             </td>
                           </tr>
@@ -1477,6 +1576,12 @@ export default function OrganizerView({ user, onLogout }) {
                       </span>
                     );
                   })()}
+
+                  {selectedEventDetail && (
+                    <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '0.28rem 0.65rem' }}>
+                      🕒 {formatDateTimeVN(selectedEventDetail.start_time)} → {formatDateTimeVN(selectedEventDetail.end_time)}
+                    </span>
+                  )}
 
                   {selectedEventDetail && isEditable && (
                     <>
@@ -1543,7 +1648,11 @@ export default function OrganizerView({ user, onLogout }) {
                   marginBottom: '1rem'
                 }}
               >
-                Sơ đồ và giá vé đã khóa do sự kiện đã công bố.
+                {selectedEventDetail.status === 'CANCELLED'
+                  ? 'Sơ đồ và giá vé đã khóa do sự kiện đã hủy.'
+                  : getEventStatusBadge(selectedEventDetail).key === 'COMPLETED'
+                  ? 'Sơ đồ và giá vé đã khóa do sự kiện đã kết thúc.'
+                  : 'Sơ đồ và giá vé đã khóa do sự kiện đã công bố.'}
               </div>
             )}
 
@@ -1881,18 +1990,13 @@ export default function OrganizerView({ user, onLogout }) {
 
               return (
                 <div>
-                  {/* Bảng kiểm tra tiến độ đáp ứng ràng buộc Hạng vé theo Sơ đồ chỗ ngồi */}
-                  <div className="card" style={{ marginBottom: '1.25rem', padding: '1.1rem 1.25rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                      <span className="card-title" style={{ fontSize: '0.98rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                        <span>📋</span> <strong>Ràng buộc phát hành vé theo Sơ đồ chỗ ngồi</strong>
-                      </span>
-                      <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                        Quy tắc: Khi tạo bao nhiêu phân loại chỗ ngồi thì phải tạo <strong>tối thiểu bấy nhiêu loại vé tương ứng</strong> (có thể tạo thêm vé Early Bird, Sinh viên...)
-                      </span>
+                  {/* Tiến độ hạng vé theo từng khu vực (tối giản) */}
+                  <div className="card" style={{ marginBottom: '1.15rem', padding: '0.9rem 1.15rem' }}>
+                    <div style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '0.65rem' }}>
+                      Tiến độ hạng vé theo khu vực
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '0.85rem' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.7rem' }}>
                       {seatMapZones.map((z) => {
                         const zTts = selectedEventDetail?.ticket_types?.filter((tt) => tt.zone_id === z.id) || [];
                         const isSeated = z.zone_type === 'SEATED';
@@ -1907,6 +2011,7 @@ export default function OrganizerView({ user, onLogout }) {
                           });
                         }
                         const distinctTiers = Object.keys(tierCounts);
+                        const minRequired = isSeated ? distinctTiers.length : 1;
                         const isQualified = isSeated
                           ? zTts.length >= distinctTiers.length && distinctTiers.length > 0
                           : zTts.length >= 1;
@@ -1916,34 +2021,29 @@ export default function OrganizerView({ user, onLogout }) {
                           <div
                             key={z.id}
                             style={{
-                              padding: '0.85rem 1rem',
+                              padding: '0.7rem 0.9rem',
                               borderRadius: 8,
-                              border: isQualified ? '1px solid #bbf7d0' : '1px solid #fed7aa',
+                              border: isQualified ? '1px solid #bbf7d0' : '1px solid #fde68a',
                               background: isQualified ? '#f0fdf4' : '#fffbeb'
                             }}
                           >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
-                              <strong style={{ fontSize: '0.88rem' }}>{cleanName(z.name)}</strong>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.3rem' }}>
+                              <strong style={{ fontSize: '0.86rem' }}>{cleanName(z.name)}</strong>
                               <span
                                 className={`badge ${isQualified ? 'badge-APPROVED' : 'badge-PENDING'}`}
                                 style={{ fontSize: '0.7rem' }}
                               >
-                                {isQualified ? '✓ Đạt yêu cầu' : '⚠️ Cần thêm loại vé'}
+                                {isQualified ? 'Đạt' : `Thiếu (${zTts.length}/${minRequired})`}
                               </span>
                             </div>
-                            <div style={{ fontSize: '0.78rem', color: '#475569', marginBottom: '0.45rem' }}>
-                              {isSeated ? (
-                                <span>
-                                  Phân loại chỗ ngồi: {distinctTiers.map(t => `${t === 'VIP' ? 'Ghế VIP ⭐' : t === 'STANDARD' ? 'Ghế Thường' : 'Ghế SV'}: ${tierCounts[t]} chỗ`).join(' • ')} (Tổng {totalActive} ghế)
-                                </span>
-                              ) : (
-                                <span>Khu vực đứng tự do (Sức chứa {z.total_capacity} chỗ)</span>
-                              )}
-                            </div>
-                            <div style={{ fontSize: '0.76rem', color: isQualified ? '#15803d' : '#b45309', fontWeight: 600 }}>
+                            <div style={{ fontSize: '0.76rem', color: '#475569' }}>
                               {isSeated
-                                ? `Đã tạo ${zTts.length} loại vé (Tổng ${totalQty} vé) / Yêu cầu tối thiểu ${distinctTiers.length} loại vé cho ${distinctTiers.length} phân loại chỗ ngồi.`
-                                : `Đã tạo ${zTts.length} loại vé (Tổng ${totalQty} vé) / Yêu cầu tối thiểu 1 loại vé.`}
+                                ? `${distinctTiers.map(t => `${t === 'VIP' ? 'VIP' : t === 'STANDARD' ? 'Thường' : 'SV'}: ${tierCounts[t]}`).join(' • ')} (${totalActive} ghế)`
+                                : `Khu đứng (${z.total_capacity} chỗ)`}
+                              {' • '}
+                              <span style={{ color: isQualified ? '#15803d' : '#b45309', fontWeight: 600 }}>
+                                {zTts.length} loại ({totalQty} vé)
+                              </span>
                             </div>
                           </div>
                         );
@@ -1956,7 +2056,7 @@ export default function OrganizerView({ user, onLogout }) {
                       <div className="card">
                         <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                           <span className="card-title">
-                            {editingTicketType ? `Sửa: ${cleanName(editingTicketType.name)}` : 'Thêm Hạng vé'}
+                            {editingTicketType ? `Sửa: ${cleanName(editingTicketType.name)}` : 'Thêm hạng vé'}
                           </span>
                           {editingTicketType && (
                             <button
@@ -1971,7 +2071,7 @@ export default function OrganizerView({ user, onLogout }) {
                         </div>
                         <form onSubmit={handleCreateTicketType}>
                           <div className="form-group">
-                            <label className="form-label">Khu vực áp dụng</label>
+                            <label className="form-label">Khu vực</label>
                             <select
                               required
                               className="form-input"
@@ -1982,73 +2082,66 @@ export default function OrganizerView({ user, onLogout }) {
                               <option value="">-- Chọn khu vực --</option>
                               {seatMapZones.map((z) => (
                                 <option key={z.id} value={z.id}>
-                                  {cleanName(z.name)} — {z.total_capacity} chỗ ({z.zone_type === 'SEATED' ? 'Ghế ngồi' : 'Vé đứng'})
+                                  {cleanName(z.name)} ({z.total_capacity} chỗ)
                                 </option>
                               ))}
                             </select>
 
-                            {/* Gợi ý nhanh điền loại vé tương ứng cho từng phân loại chỗ ngồi */}
                             {!editingTicketType && currentSelectedZone?.zone_type === 'SEATED' && (
-                              <div style={{ marginTop: '0.5rem', padding: '0.5rem', background: '#f8fafc', borderRadius: 6, border: '1px dashed #cbd5e1' }}>
-                                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, marginBottom: '0.35rem' }}>
-                                  💡 GỢI Ý THEO HẠNG GHẾ:
-                                </div>
-                                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                                  {vipCount > 0 && (
-                                    <button
-                                      type="button"
-                                      className="btn btn-outline"
-                                      style={{ fontSize: '0.72rem', padding: '0.2rem 0.5rem', background: '#fffbeb', borderColor: '#f59e0b', color: '#b45309' }}
-                                      onClick={() => {
-                                        setTtName(`Vé VIP - ${cleanName(currentSelectedZone.name)}`);
-                                        setTtTotalQty(vipCount);
-                                        setTtBasePrice(500000);
-                                      }}
-                                    >
-                                      ⭐ Vé VIP ({vipCount} vé)
-                                    </button>
-                                  )}
-                                  {stdCount > 0 && (
-                                    <button
-                                      type="button"
-                                      className="btn btn-outline"
-                                      style={{ fontSize: '0.72rem', padding: '0.2rem 0.5rem', background: '#ffffff', borderColor: '#cbd5e1', color: '#334155' }}
-                                      onClick={() => {
-                                        setTtName(`Vé Ghế Thường - ${cleanName(currentSelectedZone.name)}`);
-                                        setTtTotalQty(stdCount);
-                                        setTtBasePrice(300000);
-                                      }}
-                                    >
-                                      🪑 Ghế Thường ({stdCount} vé)
-                                    </button>
-                                  )}
-                                  {stuCount > 0 && (
-                                    <button
-                                      type="button"
-                                      className="btn btn-outline"
-                                      style={{ fontSize: '0.72rem', padding: '0.2rem 0.5rem', background: '#eff6ff', borderColor: '#93c5fd', color: '#1d4ed8' }}
-                                      onClick={() => {
-                                        setTtName(`Vé Ghế Sinh Viên - ${cleanName(currentSelectedZone.name)}`);
-                                        setTtTotalQty(stuCount);
-                                        setTtBasePrice(150000);
-                                        setTtStudentDomain('@tdtu.edu.vn');
-                                      }}
-                                    >
-                                      🎓 Ghế SV ({stuCount} vé)
-                                    </button>
-                                  )}
-                                </div>
+                              <div style={{ marginTop: '0.45rem', display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                                {vipCount > 0 && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-outline"
+                                    style={{ fontSize: '0.72rem', padding: '0.22rem 0.55rem', background: '#fffbeb', borderColor: '#f59e0b', color: '#b45309' }}
+                                    onClick={() => {
+                                      setTtName(`Vé VIP - ${cleanName(currentSelectedZone.name)}`);
+                                      setTtTotalQty(vipCount);
+                                      setTtBasePrice(500000);
+                                    }}
+                                  >
+                                    VIP ({vipCount})
+                                  </button>
+                                )}
+                                {stdCount > 0 && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-outline"
+                                    style={{ fontSize: '0.72rem', padding: '0.22rem 0.55rem', background: '#ffffff', borderColor: '#cbd5e1', color: '#334155' }}
+                                    onClick={() => {
+                                      setTtName(`Vé Thường - ${cleanName(currentSelectedZone.name)}`);
+                                      setTtTotalQty(stdCount);
+                                      setTtBasePrice(300000);
+                                    }}
+                                  >
+                                    Thường ({stdCount})
+                                  </button>
+                                )}
+                                {stuCount > 0 && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-outline"
+                                    style={{ fontSize: '0.72rem', padding: '0.22rem 0.55rem', background: '#eff6ff', borderColor: '#93c5fd', color: '#1d4ed8' }}
+                                    onClick={() => {
+                                      setTtName(`Vé Sinh viên - ${cleanName(currentSelectedZone.name)}`);
+                                      setTtTotalQty(stuCount);
+                                      setTtBasePrice(150000);
+                                    }}
+                                  >
+                                    Sinh viên ({stuCount})
+                                  </button>
+                                )}
                               </div>
                             )}
                           </div>
 
                           <div className="form-group">
-                            <label className="form-label">Tên Hạng vé</label>
+                            <label className="form-label">Tên hạng vé</label>
                             <input
                               type="text"
                               required
                               className="form-input"
-                              placeholder="Vé VIP / Vé Sinh viên"
+                              placeholder="Vé VIP / Vé Thường"
                               value={ttName}
                               onChange={(e) => setTtName(e.target.value)}
                             />
@@ -2056,7 +2149,7 @@ export default function OrganizerView({ user, onLogout }) {
 
                           <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: '0.6rem' }} className="form-group">
                             <div>
-                              <label className="form-label">Giá chuẩn</label>
+                              <label className="form-label">Giá (VNĐ)</label>
                               <input
                                 type="number"
                                 min="0"
@@ -2092,48 +2185,34 @@ export default function OrganizerView({ user, onLogout }) {
                             </div>
                           </div>
 
-                          {/* Thời gian mở bán & kết thúc bán vé (Mặc định kết thúc trước khi sự kiện diễn ra) */}
-                          <div style={{ padding: '0.65rem', background: '#f8fafc', borderRadius: 6, border: '1px solid #e2e8f0', marginBottom: '0.85rem' }}>
+                          <div style={{ padding: '0.65rem', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0', marginBottom: '0.85rem' }}>
                             <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#1e293b', marginBottom: '0.45rem' }}>
-                              ⏰ Thời gian bán vé (Mặc định trước giờ sự kiện)
+                              Thời gian bán vé
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '0.5rem' }}>
                               <div>
-                                <label className="form-label" style={{ fontSize: '0.74rem' }}>Mở bán từ</label>
-                                <input
-                                  type="datetime-local"
+                                <label className="form-label" style={{ fontSize: '0.73rem' }}>Mở bán</label>
+                                <DateTimePicker
                                   required
-                                  className="form-input"
-                                  style={{ fontSize: '0.8rem', padding: '0.35rem 0.5rem' }}
+                                  compact
                                   value={ttSaleStartTime}
                                   max={selectedEventDetail?.start_time ? toLocalInputDateTime(selectedEventDetail.start_time) : undefined}
-                                  onChange={(e) => setTtSaleStartTime(e.target.value)}
+                                  defaultTime="08:00"
+                                  onChange={setTtSaleStartTime}
                                 />
                               </div>
                               <div>
-                                <label className="form-label" style={{ fontSize: '0.74rem' }}>Kết thúc bán lúc</label>
-                                <input
-                                  type="datetime-local"
+                                <label className="form-label" style={{ fontSize: '0.73rem' }}>Đóng bán</label>
+                                <DateTimePicker
                                   required
-                                  className="form-input"
-                                  style={{ fontSize: '0.8rem', padding: '0.35rem 0.5rem' }}
+                                  compact
                                   value={ttSaleEndTime}
                                   max={selectedEventDetail?.start_time ? toLocalInputDateTime(selectedEventDetail.start_time) : undefined}
-                                  onChange={(e) => setTtSaleEndTime(e.target.value)}
+                                  defaultTime="23:59"
+                                  onChange={setTtSaleEndTime}
                                 />
                               </div>
                             </div>
-                          </div>
-
-                          <div className="form-group">
-                            <label className="form-label">Đuôi Email Sinh viên</label>
-                            <input
-                              type="text"
-                              className="form-input"
-                              placeholder="@tdtu.edu.vn"
-                              value={ttStudentDomain}
-                              onChange={(e) => setTtStudentDomain(e.target.value)}
-                            />
                           </div>
 
                           {!editingTicketType && (
@@ -2145,50 +2224,62 @@ export default function OrganizerView({ user, onLogout }) {
                                     checked={enableEarlyBird}
                                     onChange={(e) => setEnableEarlyBird(e.target.checked)}
                                   />
-                                  Áp dụng giá ưu đãi theo thời gian
+                                  Giá ưu đãi theo thời gian
                                 </label>
                               </div>
 
                               {enableEarlyBird && (
-                                <div style={{ padding: '0.75rem', background: 'var(--bg-page)', borderRadius: 6, border: '1px solid var(--border)', marginBottom: '1rem' }}>
-                                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginBottom: '0.5rem' }}>
-                                    <input
-                                      type="text"
-                                      className="form-input"
-                                      placeholder="Tên đợt ưu đãi"
-                                      value={ruleName}
-                                      onChange={(e) => setRuleName(e.target.value)}
-                                    />
-                                    <input
-                                      type="number"
-                                      min="0"
-                                      className="form-input"
-                                      placeholder="Giá ưu đãi"
-                                      value={ruleDiscountPrice}
-                                      onChange={(e) => setRuleDiscountPrice(e.target.value)}
-                                    />
+                                <div style={{ padding: '0.75rem', background: 'var(--bg-page)', borderRadius: 8, border: '1px solid var(--border)', marginBottom: '1rem' }}>
+                                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginBottom: '0.55rem' }}>
+                                    <div>
+                                      <label className="form-label" style={{ fontSize: '0.73rem' }}>Tên đợt ưu đãi</label>
+                                      <input
+                                        type="text"
+                                        className="form-input"
+                                        placeholder="VD: Early Bird"
+                                        value={ruleName}
+                                        onChange={(e) => setRuleName(e.target.value)}
+                                      />
+                                    </div>
+                                    <div>
+                                      <label className="form-label" style={{ fontSize: '0.73rem' }}>Giá ưu đãi (VNĐ)</label>
+                                      <input
+                                        type="number"
+                                        min="0"
+                                        className="form-input"
+                                        placeholder="200000"
+                                        value={ruleDiscountPrice}
+                                        onChange={(e) => setRuleDiscountPrice(e.target.value)}
+                                      />
+                                    </div>
                                   </div>
-                                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-                                    <input
-                                      type="datetime-local"
-                                      className="form-input"
-                                      value={ruleStartDate}
-                                      onChange={(e) => setRuleStartDate(e.target.value)}
-                                    />
-                                    <input
-                                      type="datetime-local"
-                                      className="form-input"
-                                      value={ruleEndDate}
-                                      onChange={(e) => setRuleEndDate(e.target.value)}
-                                    />
+                                  <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '0.5rem' }}>
+                                    <div>
+                                      <label className="form-label" style={{ fontSize: '0.72rem' }}>Từ lúc</label>
+                                      <DateTimePicker
+                                        compact
+                                        value={ruleStartDate}
+                                        defaultTime="08:00"
+                                        onChange={setRuleStartDate}
+                                      />
+                                    </div>
+                                    <div>
+                                      <label className="form-label" style={{ fontSize: '0.72rem' }}>Đến lúc</label>
+                                      <DateTimePicker
+                                        compact
+                                        value={ruleEndDate}
+                                        defaultTime="23:59"
+                                        onChange={setRuleEndDate}
+                                      />
+                                    </div>
                                   </div>
                                 </div>
                               )}
                             </>
                           )}
 
-                          <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={ttLoading || !ttZoneId}>
-                            {ttLoading ? 'Đang lưu...' : editingTicketType ? 'Lưu cập nhật Hạng vé' : '+ Lưu Hạng vé'}
+                          <button type="submit" className="btn btn-blue" style={{ width: '100%' }} disabled={ttLoading || !ttZoneId}>
+                            {ttLoading ? 'Đang lưu...' : editingTicketType ? 'Cập nhật hạng vé' : 'Lưu hạng vé'}
                           </button>
                         </form>
                       </div>
@@ -2236,15 +2327,14 @@ export default function OrganizerView({ user, onLogout }) {
                                 )}
                               </td>
                               <td>{tt.total_quantity} vé</td>
-                              <td style={{ fontSize: '0.76rem' }}>
-                                <div>Mở: {saleStart ? new Date(saleStart).toLocaleString('vi-VN') : '—'}</div>
-                                <div style={{ color: 'var(--text-muted)' }}>
-                                  Đóng: {saleEnd ? new Date(saleEnd).toLocaleString('vi-VN') : '—'}
+                              <td style={{ fontSize: '0.76rem', whiteSpace: 'nowrap' }}>
+                                <div><strong>Mở:</strong> {formatDateTimeVN(saleStart)}</div>
+                                <div style={{ color: 'var(--text-muted)', marginTop: 2 }}>
+                                  <strong>Đóng:</strong> {formatDateTimeVN(saleEnd)}
                                 </div>
                               </td>
                               <td style={{ fontSize: '0.8rem' }}>
                                 Tối đa {tt.max_per_order} vé/đơn
-                                {tt.student_email_domain ? ` • Email ${tt.student_email_domain}` : ''}
                               </td>
                               {isEditable && (
                                 <td style={{ textAlign: 'right' }}>
@@ -2304,8 +2394,22 @@ export default function OrganizerView({ user, onLogout }) {
 
             {staffTab === 'list' ? (
               <div className="card">
-                <div className="card-header">
+                <div className="card-header" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
                   <span className="card-title">Danh sách Nhân viên</span>
+                  <span
+                    className="mono"
+                    style={{
+                      fontSize: '0.76rem',
+                      fontWeight: 700,
+                      padding: '0.25rem 0.6rem',
+                      borderRadius: 6,
+                      background: '#eff6ff',
+                      color: '#1d4ed8',
+                      border: '1px solid #bfdbfe',
+                    }}
+                  >
+                    Mã đăng nhập BTC: ORG-{String(user?.id || 0).padStart(3, '0')}
+                  </span>
                 </div>
 
                 <form onSubmit={handleCreateStaff} style={{ marginBottom: '1.25rem', padding: '1rem', background: 'var(--bg-page)', borderRadius: 8, border: '1px solid var(--border)' }}>
@@ -2322,12 +2426,13 @@ export default function OrganizerView({ user, onLogout }) {
                       />
                     </div>
                     <div>
-                      <label className="form-label">Email</label>
+                      <label className="form-label">Tên đăng nhập</label>
                       <input
-                        type="email"
+                        type="text"
                         required
+                        minLength={2}
                         className="form-input"
-                        placeholder="staff@domain.com"
+                        placeholder="VD: soatve1, congA..."
                         value={newStaffEmail}
                         onChange={(e) => setNewStaffEmail(e.target.value)}
                       />
@@ -2365,7 +2470,7 @@ export default function OrganizerView({ user, onLogout }) {
                     <tr>
                       <th>Mã NV</th>
                       <th>Họ và tên</th>
-                      <th>Email</th>
+                      <th>Tên đăng nhập</th>
                       <th>Điện thoại</th>
                       <th style={{ textAlign: 'right' }}>Thao tác</th>
                     </tr>
@@ -2570,6 +2675,11 @@ export default function OrganizerView({ user, onLogout }) {
           </>
         )}
 
+        {/* ==================== MỤC 4: THỐNG KÊ DOANH THU & ĐỐI SOÁT ==================== */}
+        {section === 'reports' && (
+          <OrganizerRevenueTab myEvents={myEvents} onNotify={setMsg} />
+        )}
+
         {/* ==================== MODAL XÁC THỰC HỦY SỰ KIỆN BẢO MẬT 3 LỚP ==================== */}
         {cancelModalEvent && (
           <div className="modal-overlay">
@@ -2619,36 +2729,7 @@ export default function OrganizerView({ user, onLogout }) {
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">3. Mã OTP</label>
-                  <div style={{ display: 'flex', gap: '0.5rem' }}>
-                    <input
-                      type="text"
-                      required
-                      maxLength={6}
-                      className="form-input mono"
-                      placeholder="Mã 6 số"
-                      value={cancelOtp}
-                      onChange={(e) => setCancelOtp(e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      className="btn btn-outline"
-                      style={{ whiteSpace: 'nowrap' }}
-                      disabled={requestingOtp}
-                      onClick={handleRequestCancelOtp}
-                    >
-                      {requestingOtp ? 'Đang gửi...' : 'Lấy mã OTP'}
-                    </button>
-                  </div>
-                  {otpSentHint && (
-                    <div style={{ marginTop: '0.35rem', fontSize: '0.78rem', color: '#166534', fontWeight: 600 }}>
-                      {otpSentHint}
-                    </div>
-                  )}
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">4. Mật khẩu của bạn</label>
+                  <label className="form-label">3. Mật khẩu của bạn</label>
                   <input
                     type="password"
                     required
@@ -2673,7 +2754,6 @@ export default function OrganizerView({ user, onLogout }) {
                     disabled={
                       cancelSubmitting ||
                       cancelConfirmTitle.trim() !== cancelModalEvent.title.trim() ||
-                      cancelOtp.trim().length !== 6 ||
                       !cancelPassword ||
                       cancelReason.trim().length < 10
                     }

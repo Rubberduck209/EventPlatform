@@ -1,5 +1,7 @@
+import json
 import os
 import smtplib
+import urllib.request
 from datetime import datetime
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -10,6 +12,27 @@ SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USER = os.getenv("SMTP_USER", "no-reply@eventhub.vn")
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
 MAIL_ENABLED = os.getenv("MAIL_ENABLED", "false").lower() == "true"
+NOTIFICATION_SERVICE_URL = os.getenv("NOTIFICATION_SERVICE_URL", "http://localhost:8006").rstrip("/")
+INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "")
+
+
+def _broadcast_to_notification_service(payload: Dict) -> None:
+    """Gọi Notification Service (Port 8006) gửi thông báo hàng loạt tới toàn bộ khách đã mua vé của sự kiện."""
+    if not INTERNAL_API_KEY:
+        return
+    base = NOTIFICATION_SERVICE_URL.replace("/api/v1/notifications", "").rstrip("/")
+    url = f"{base}/api/v1/notifications/broadcast-event"
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "x-internal-key": INTERNAL_API_KEY},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=4):
+            pass
+    except Exception:
+        pass
 
 # Bộ nhớ lưu vết lịch sử phát tán thông báo / email sự kiện (Domain Events & Mail Logs)
 _mail_dispatch_logs: List[Dict] = []
@@ -92,7 +115,19 @@ def notify_event_time_changed(
     new_start: datetime,
     organizer_email: str = "organizer@gmail.com"
 ) -> Dict:
-    """Phát sự kiện EventTimeChangedEvent và gửi thông báo khi sự kiện thay đổi lịch diễn."""
+    """Phát sự kiện EventTimeChangedEvent và gửi thông báo hàng loạt cho toàn bộ người đã mua vé khi đổi lịch diễn."""
+    _broadcast_to_notification_service(
+        {
+            "event_id": str(event_id),
+            "template_code": "EVENT_TIME_CHANGED",
+            "dedupe_prefix": f"EVENT_TIME_CHANGED:{new_start.strftime('%Y%m%d%H%M')}",
+            "variables": {
+                "event_title": title,
+                "old_start": old_start.strftime("%d/%m/%Y %H:%M"),
+                "new_start": new_start.strftime("%d/%m/%Y %H:%M"),
+            },
+        }
+    )
     subject = f"[EventHub] Thông báo thay đổi thời gian sự kiện '{title}'"
     html_body = (
         f"<h3>Sự kiện <strong>{title}</strong> (ID #{event_id}) đã cập nhật lịch diễn</h3>"
@@ -114,7 +149,18 @@ def notify_event_cancelled(
     reason: Optional[str] = None,
     organizer_email: str = "organizer@gmail.com"
 ) -> Dict:
-    """Phát sự kiện EventCancelledEvent và kích hoạt thông báo hủy sự kiện."""
+    """Phát sự kiện EventCancelledEvent và kích hoạt thông báo hủy sự kiện hàng loạt cho toàn bộ người mua vé."""
+    _broadcast_to_notification_service(
+        {
+            "event_id": str(event_id),
+            "template_code": "EVENT_CANCELLED",
+            "dedupe_prefix": "EVENT_CANCELLED",
+            "variables": {
+                "event_title": title,
+                "reason": reason or "Theo quyết định từ Ban tổ chức",
+            },
+        }
+    )
     subject = f"[EventHub] Thông báo HỦY sự kiện '{title}'"
     html_body = (
         f"<h3>Sự kiện <strong>{title}</strong> (ID #{event_id}) đã bị hủy.</h3>"

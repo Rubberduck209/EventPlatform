@@ -1,5 +1,7 @@
+import json
 import os
 import smtplib
+import urllib.request
 from datetime import datetime
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -10,6 +12,27 @@ SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USER = os.getenv("SMTP_USER", "no-reply@eventhub.vn")
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
 MAIL_ENABLED = os.getenv("MAIL_ENABLED", "false").lower() == "true"
+NOTIFICATION_SERVICE_URL = os.getenv("NOTIFICATION_SERVICE_URL", "http://localhost:8006").rstrip("/")
+INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "")
+
+
+def _dispatch_to_notification_service(payload: Dict) -> None:
+    """Chuyển tiếp yêu cầu gửi email sang Notification Service (Port 8006)."""
+    if not INTERNAL_API_KEY:
+        return
+    base = NOTIFICATION_SERVICE_URL.replace("/api/v1/notifications", "").rstrip("/")
+    url = f"{base}/api/v1/notifications/send"
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "x-internal-key": INTERNAL_API_KEY},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=3):
+            pass
+    except Exception:
+        pass
 
 _payment_mail_logs: List[Dict] = []
 
@@ -69,6 +92,20 @@ def notify_payment_succeeded(
     customer_email: str = "customer1@gmail.com",
 ) -> Dict:
     """Phát sự kiện PaymentSucceededEvent khi nhận IPN thanh toán thành công từ VNPay / Mock Gateway."""
+    _dispatch_to_notification_service(
+        {
+            "template_code": "PAYMENT_SUCCESS",
+            "recipient_email": customer_email,
+            "event_reference_id": str(booking_id),
+            "dedupe_key": f"PAYMENT_SUCCESS:{payment_code}",
+            "variables": {
+                "user_name": customer_email.split("@")[0] if "@" in customer_email else "Quý khách",
+                "booking_id": booking_id,
+                "payment_code": payment_code,
+                "amount": amount,
+            },
+        }
+    )
     subject = f"[EventHub] Xác nhận thanh toán thành công #{payment_code}"
     html_body = (
         f"<h3>Giao dịch thanh toán <strong>{payment_code}</strong> đã thành công!</h3>"

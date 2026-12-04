@@ -26,15 +26,15 @@ Tài liệu đặc tả **16 Use Cases cốt lõi** (bao phủ đầy đủ 100%
 
 | Thuộc tính | Đặc tả |
 | :--- | :--- |
-| Mục tiêu | Xác thực người dùng (qua tài khoản hệ thống hoặc tài khoản liên kết ngoài) và mở phiên làm việc (tối đa 2 giờ) theo đúng vai trò. |
+| Mục tiêu | Xác thực người dùng (Khách hàng, Ban tổ chức, Quản trị viên qua tài khoản hệ thống/Google; Nhân viên qua cổng riêng theo Mã Ban tổ chức) và mở phiên làm việc tối đa 2 giờ. |
 | Primary actor | Customer, Organizer, Event Staff, System Admin. |
 | Supporting actors | Frontend React, Identity Service (`:8001`), Google OAuth 2.0 Server. |
 | Offstage actors | Không có. |
-| Tiền điều kiện | Tài khoản đã tồn tại (hoặc có tài khoản liên kết ngoài hợp lệ) và không bị khóa. |
-| Kích hoạt | Nhấn Đăng nhập trên màn hình chính. |
-| Luồng chính | 1) Người dùng nhập email/mật khẩu (hoặc chọn đăng nhập qua tài khoản liên kết ngoài). 2) Hệ thống kiểm tra thông tin xác thực; nếu dùng tài khoản liên kết lần đầu thì tự động tạo tài khoản Khách hàng mới. 3) Cấp phiên làm việc có thời hạn tối đa 2 giờ. 4) Chuyển người dùng vào giao diện tương ứng với vai trò. |
-| Ngoại lệ | Sai thông tin đăng nhập hoặc xác thực ngoài thất bại: báo lỗi. Nhập sai quá nhiều lần: tạm khóa ngắn hạn. Tài khoản bị khóa hoặc phiên làm việc vượt quá 2 giờ: tự động đăng xuất và yêu cầu đăng nhập lại. |
-| Hậu điều kiện | Người dùng truy cập được các chức năng thuộc vai trò của mình trong thời hạn phiên. |
+| Tiền điều kiện | Tài khoản đã tồn tại (hoặc có tài khoản Google hợp lệ) và không bị khóa. |
+| Kích hoạt | Nhấn Đăng nhập hoặc Cổng Nhân viên trên màn hình chính. |
+| Luồng chính | 1) Với mục **Người dùng** (Khách hàng, Ban tổ chức, Quản trị viên): nhập email/mật khẩu hoặc chọn đăng nhập Google (nếu đăng nhập Google lần đầu hệ thống tự tạo tài khoản Khách hàng). 2) Với mục **Nhân viên**: nhập Mã Ban tổ chức (VD: `ORG-006`), tên đăng nhập nhân viên và mật khẩu. 3) Hệ thống xác thực thông tin, cấp phiên làm việc tối đa 2 giờ và chuyển vào giao diện theo vai trò. |
+| Ngoại lệ | Sai thông tin đăng nhập, sai Mã Ban tổ chức, tài khoản Nhân viên cố đăng nhập ở mục Người dùng hoặc xác thực Google thất bại: báo lỗi. Nhập sai quá nhiều lần: tạm khóa ngắn hạn. Tài khoản bị khóa hoặc phiên vượt quá 2 giờ: tự động đăng xuất. |
+| Hậu điều kiện | Người dùng truy cập được đúng không gian làm việc thuộc vai trò của mình trong thời hạn phiên. |
 
 ---
 
@@ -92,13 +92,13 @@ Tài liệu đặc tả **16 Use Cases cốt lõi** (bao phủ đầy đủ 100%
 
 | Thuộc tính | Đặc tả |
 | :--- | :--- |
-| Mục tiêu | Cho phép Ban tổ chức tạo sự kiện mới, thiết kế sơ đồ khu vực/ghế ngồi, cấu hình hạng vé, khung giờ bán, bảng giá và công bố mở bán. |
+| Mục tiêu | Cho phép Ban tổ chức tạo sự kiện mới, thiết kế sơ đồ khu vực/ghế ngồi, cấu hình hạng vé, khung ngày giờ bán, bảng giá và công bố mở bán. |
 | Primary actor | Organizer. |
 | Supporting actors | Frontend React, Event Service (`:8002`). |
-| Offstage actors | Trường Đại học (TDTU). |
+| Offstage actors | Không có. |
 | Tiền điều kiện | Đã đăng nhập với vai trò Ban tổ chức. |
-| Kích hoạt | Nhấn tạo sự kiện mới, chỉnh sửa sơ đồ/hạng vé trên bản nháp hoặc nhấn nút Công bố. |
-| Luồng chính | 1) Ban tổ chức tạo sự kiện ở trạng thái Bản nháp (cấp mã thứ tự riêng theo từng tổ chức). 2) Tạo khu vực đứng (nhập sức chứa) hoặc khu vực ngồi (lưới hàng $\times$ cột), đánh dấu lối đi/ghế khóa và phân hạng ghế. 3) Thiết lập các hạng vé, số lượng, giới hạn vé mỗi đơn, điều kiện email sinh viên (nếu có), thời gian mở/đóng bán vé và giá ưu đãi theo giai đoạn. 4) Nhấn Công bố; hệ thống kiểm tra đủ khu vực/loại vé và chuyển sang Công bố (tự động cập nhật Đang diễn ra / Đã kết thúc theo thời gian). |
+| Kích hoạt | Nhấn Tạo sự kiện mới, chỉnh sửa sơ đồ/hạng vé trên bản nháp hoặc nhấn nút Công bố. |
+| Luồng chính | 1) Ban tổ chức mở cửa sổ tạo sự kiện, nhập thông tin cơ bản cùng đầy đủ ngày & giờ bắt đầu/kết thúc để lưu ở trạng thái Bản nháp (cấp mã thứ tự riêng theo từng tổ chức). 2) Tạo khu vực đứng (nhập sức chứa) hoặc khu vực ngồi (lưới hàng $\times$ cột), đánh dấu lối đi/ghế khóa và phân hạng ghế. 3) Thiết lập các hạng vé, giá chuẩn, số lượng, giới hạn vé mỗi đơn, ngày & giờ mở/đóng bán vé và giá ưu đãi theo thời gian (nếu có). 4) Nhấn Công bố; hệ thống kiểm tra đủ khu vực/loại vé và chuyển sang Công bố (tự động cập nhật Đang diễn ra / Đã kết thúc theo thời gian). |
 | Ngoại lệ | Thời gian không hợp lệ, tổng vé vượt sức chứa khu vực, chưa cấu hình đủ vé khi công bố hoặc cố sửa sự kiện đã công bố: từ chối và báo lỗi. |
 | Hậu điều kiện | Sự kiện, sơ đồ chỗ ngồi và bảng giá được lưu hoàn chỉnh và sẵn sàng bán vé khi công bố. |
 
@@ -114,9 +114,9 @@ Tài liệu đặc tả **16 Use Cases cốt lõi** (bao phủ đầy đủ 100%
 | Offstage actors | Ngân hàng phát hành thẻ, Bộ phận Kế toán Sàn. |
 | Tiền điều kiện | Sự kiện đã công bố và chưa kết thúc hoặc chưa bị hủy. |
 | Kích hoạt | Nhấn nút Hủy sự kiện và thực hiện xác nhận hủy. |
-| Luồng chính | 1) Ban tổ chức yêu cầu mã xác nhận và nhập lý do hủy, tên sự kiện, mật khẩu tài khoản cùng mã xác nhận. 2) Hệ thống xác thực các thông tin bảo mật. 3) Chuyển trạng thái sự kiện sang Đang hủy. 4) Tự động kích hoạt hoàn tiền toàn bộ vé đã bán (gọi kèm UC-12) và gửi thông báo hủy sự kiện tới khách hàng (gọi kèm UC-15). |
-| Ngoại lệ | Sai mật khẩu, sai tên sự kiện hoặc mã xác nhận không hợp lệ/hết hạn: từ chối hủy sự kiện. |
-| Hậu điều kiện | Sự kiện chuyển sang trạng thái hủy; khách hàng được hoàn tiền và các vé đã phát hành bị vô hiệu hóa. |
+| Luồng chính | 1) Ban tổ chức mở cửa sổ xác nhận hủy và nhập lý do hủy, tên sự kiện cần hủy cùng mật khẩu tài khoản. 2) Hệ thống xác thực mật khẩu và tên sự kiện khớp chính xác. 3) Chuyển trạng thái sự kiện sang Đã hủy (`CANCELLED`) và lưu lý do, thời điểm hủy. 4) Tự động kích hoạt hoàn tiền 100% toàn bộ vé đã bán (gọi kèm UC-12) và gửi email thông báo hủy sự kiện tới khách hàng (gọi kèm UC-15). |
+| Ngoại lệ | Lý do hủy quá ngắn, sai tên sự kiện hoặc sai mật khẩu tài khoản: từ chối hủy sự kiện. |
+| Hậu điều kiện | Sự kiện chuyển sang trạng thái Đã hủy; khách hàng được hoàn tiền và các vé đã phát hành bị vô hiệu hóa. |
 
 ---
 
@@ -124,15 +124,15 @@ Tài liệu đặc tả **16 Use Cases cốt lõi** (bao phủ đầy đủ 100%
 
 | Thuộc tính | Đặc tả |
 | :--- | :--- |
-| Mục tiêu | Cho phép mỗi Ban tổ chức quản lý danh sách nhân viên độc lập của riêng mình (tách biệt tuyệt đối giữa các tổ chức) và phân công nhân viên vào trực từng sự kiện kèm quyền hạn cụ thể. |
+| Mục tiêu | Cho phép mỗi Ban tổ chức quản lý danh sách nhân viên độc lập (lưu trong `staff_profiles` theo Mã Ban tổ chức) và phân công nhân viên vào trực từng sự kiện kèm quyền hạn cụ thể. |
 | Primary actor | Organizer. |
 | Supporting actors | Frontend React, Identity Service (`:8001`). |
 | Offstage actors | Không có. |
 | Tiền điều kiện | Đã đăng nhập với vai trò Ban tổ chức. |
-| Kích hoạt | Mở mục Nhân sự để thêm/xóa nhân viên hoặc chọn phân công/gỡ phân công khỏi sự kiện. |
-| Luồng chính | 1) Hệ thống hiển thị danh sách nhân viên riêng của Ban tổ chức theo thứ tự độc lập `#1, #2, #3...`. 2) Ban tổ chức thêm tài khoản nhân viên mới (mỗi tài khoản nhân viên chỉ thuộc về duy nhất 1 Ban tổ chức tạo ra nó) hoặc xóa nhân viên thuộc quyền quản lý của mình. 3) Tại mục Phân công, chọn sự kiện, chọn nhân viên trong danh sách riêng, nhập vị trí trực và cấp quyền (soát vé, tra cứu khách). 4) Cho phép gỡ phân công khỏi sự kiện mà vẫn giữ tài khoản nhân viên trong danh sách tổ chức. |
-| Ngoại lệ | Email nhân viên bị trùng với nhân sự đã có của chính đơn vị, trùng với nhân sự đã đăng ký bởi một Ban tổ chức khác (yêu cầu cấp email riêng có hậu tố tổ chức), trùng với tài khoản Khách hàng/Quản trị viên, hoặc cố thao tác/phân công nhân viên thuộc tổ chức khác: báo lỗi chi tiết và từ chối. |
-| Hậu điều kiện | Danh sách nhân sự độc lập của từng Ban tổ chức và bảng phân công theo sự kiện được cập nhật chính xác. |
+| Kích hoạt | Mở mục Nhân sự để xem Mã Ban tổ chức, thêm/xóa nhân viên hoặc phân công/gỡ phân công khỏi sự kiện. |
+| Luồng chính | 1) Hệ thống hiển thị Mã Ban tổ chức (`ORG-XXX`) và danh sách nhân viên riêng theo thứ tự độc lập `#1, #2, #3...`. 2) Ban tổ chức tạo tài khoản nhân viên mới bằng tên đăng nhập (cho phép các Ban tổ chức khác nhau đặt trùng tên đăng nhập nhân viên mà không xung đột) hoặc xóa nhân viên thuộc quyền quản lý của mình. 3) Tại mục Phân công, chọn sự kiện, chọn nhân viên trong danh sách riêng, nhập vị trí trực và cấp quyền (soát vé, tra cứu khách). 4) Cho phép gỡ phân công khỏi sự kiện mà vẫn giữ tài khoản nhân viên trong danh sách tổ chức. |
+| Ngoại lệ | Tên đăng nhập nhân viên bị trùng trong cùng một Ban tổ chức, chứa ký tự không hợp lệ, hoặc cố thao tác/phân công nhân viên thuộc Ban tổ chức khác: từ chối và báo lỗi. |
+| Hậu điều kiện | Hồ sơ nhân sự (`staff_profiles`) và bảng phân công theo sự kiện được cập nhật chính xác; nhân viên đăng nhập bằng Mã Ban tổ chức và tên đăng nhập được cấp. |
 
 ---
 
@@ -144,12 +144,12 @@ Tài liệu đặc tả **16 Use Cases cốt lõi** (bao phủ đầy đủ 100%
 | :--- | :--- |
 | Mục tiêu | Cho phép Khách hàng chọn ghế hoặc số lượng vé đứng, kiểm tra đủ điều kiện mua và tạm khóa chỗ trong 10 phút để chờ thanh toán mà không bị trùng hoặc bán lố. |
 | Primary actor | Customer. |
-| Supporting actors | Frontend React, Booking Service (`:8003`), Event Service (`:8002`), Notification Service (`:8006`). |
-| Offstage actors | Trường Đại học (TDTU). |
+| Supporting actors | Frontend React, Booking Service (`:8003`), Event Service (`:8002`). |
+| Offstage actors | Không có. |
 | Tiền điều kiện | Đã đăng nhập và sự kiện đang trong trạng thái/khung giờ mở bán. |
-| Kích hoạt | Chọn ghế hoặc số lượng vé đứng và nhấn Tiến hành đặt vé. |
-| Luồng chính | 1) Hệ thống kiểm tra điều kiện mua vé (khung giờ mở bán, giới hạn vé mỗi đơn, điều kiện email sinh viên nếu có) và xác định đơn giá áp dụng. 2) Thực hiện khóa các ghế đã chọn hoặc trừ tạm tồn kho vé đứng trong thời hạn 10 phút. 3) Tạo đơn giữ chỗ ở trạng thái chờ thanh toán. 4) Gửi thông báo nhắc hạn thanh toán (gọi kèm UC-15) và mở cửa sổ thanh toán. |
-| Ngoại lệ | Chưa chọn ghế, ngoài giờ bán, vượt giới hạn vé, sai email sinh viên, hết vé đứng hoặc ghế vừa bị người khác chọn trước: hủy giao dịch giữ chỗ và thông báo chọn lại. |
+| Kích hoạt | Chọn ghế hoặc số lượng vé đứng, nhấn Kiểm tra giá rồi chọn Giữ chỗ và thanh toán. |
+| Luồng chính | 1) Hệ thống kiểm tra điều kiện mua vé (khung ngày giờ mở bán, giới hạn vé mỗi đơn) và xác định đơn giá hiện hành. 2) Thực hiện khóa các ghế đã chọn hoặc trừ tạm tồn kho vé đứng trong thời hạn 10 phút. 3) Tạo đơn giữ chỗ ở trạng thái chờ thanh toán (không gửi email ở bước giữ chỗ) và chuyển sang bước thanh toán. |
+| Ngoại lệ | Chưa chọn ghế, ngoài giờ bán, vượt giới hạn vé, hết vé đứng hoặc ghế vừa bị người khác chọn trước: hủy giao dịch giữ chỗ và thông báo chọn lại. |
 | Hậu điều kiện | Chỗ ngồi được tạm khóa trong 10 phút cho Khách hàng hiện tại. |
 
 ---
@@ -158,13 +158,13 @@ Tài liệu đặc tả **16 Use Cases cốt lõi** (bao phủ đầy đủ 100%
 
 | Thuộc tính | Đặc tả |
 | :--- | :--- |
-| Mục tiêu | Thu tiền đơn giữ chỗ trực tuyến, xác nhận đơn đã thanh toán, chuyển ghế sang đã bán, tự động phát hành vé điện tử và quay thẳng về trang web. |
+| Mục tiêu | Cho phép Khách hàng chọn ngân hàng/phương thức thanh toán VNPay, thu tiền đơn giữ chỗ trực tuyến, chuyển ghế sang đã bán, tự động phát hành vé điện tử và quay thẳng về trang web. |
 | Primary actor | Customer. |
 | Supporting actors | Frontend React, Payment Service (`:8004`), VNPay Gateway, Booking Service (`:8003`), Ticket Service (`:8005`), Reporting Service (`:8007`), Notification Service (`:8006`). |
 | Offstage actors | Ngân hàng phát hành thẻ, Bộ phận Kế toán Sàn. |
 | Tiền điều kiện | Đơn giữ chỗ đang ở trạng thái chờ thanh toán và còn trong thời hạn 10 phút. |
-| Kích hoạt | Nhấn nút Thanh toán trên cửa sổ thanh toán hoặc trong danh sách đơn giữ chỗ. |
-| Luồng chính | 1) Hệ thống tạo giao dịch thanh toán và chuyển khách hàng sang cổng thanh toán trực tuyến. 2) Khách hàng hoàn tất thanh toán trên cổng thanh toán. 3) Hệ thống xác thực kết quả thành công, cập nhật đơn hàng thành Đã thanh toán và khóa ghế thành Đã bán. 4) Tự động phát hành vé điện tử kèm mã QR cho từng ghế/suất vé, ghi nhận doanh thu và gửi email biên lai (gọi kèm UC-15). 5) Chuyển hướng trực tiếp khách hàng về trang web. |
+| Kích hoạt | Chọn ngân hàng và nhấn Giữ chỗ và thanh toán (hoặc Thanh toán trong danh sách đơn giữ chỗ). |
+| Luồng chính | 1) Khách hàng chọn ngân hàng/phương thức thanh toán VNPay (NCB, VNPAY-QR, ATM nội địa, thẻ quốc tế...). 2) Hệ thống tạo giao dịch thanh toán kèm `bank_code` và chuyển khách hàng sang cổng VNPay. 3) Khách hàng hoàn tất thanh toán; hệ thống xác thực kết quả thành công, cập nhật đơn hàng thành Đã thanh toán và khóa ghế thành Đã bán. 4) Tự động phát hành vé điện tử kèm mã QR cho từng ghế/suất vé, ghi nhận doanh thu và gửi email biên lai + vé điện tử (gọi kèm UC-15). 5) Chuyển hướng trực tiếp khách hàng về trang web. |
 | Ngoại lệ | Giao dịch thất bại, bị hủy hoặc thanh toán trễ khi đơn đã quá hạn 10 phút: đánh dấu giao dịch không thành công, trả ghế về kho (hoặc kích hoạt hoàn tiền) và quay về trang đơn hàng. |
 | Hậu điều kiện | Đơn hàng hoàn tất thanh toán, vé điện tử được phát hành và doanh thu được ghi nhận. |
 
@@ -190,31 +190,31 @@ Tài liệu đặc tả **16 Use Cases cốt lõi** (bao phủ đầy đủ 100%
 
 | Thuộc tính | Đặc tả |
 | :--- | :--- |
-| Mục tiêu | Hoàn trả tiền cho giao dịch đã thanh toán hợp lệ, đồng thời thu hồi ghế về kho và vô hiệu hóa các vé điện tử liên quan. |
+| Mục tiêu | Hoàn trả tiền cho giao dịch đã thanh toán hợp lệ, lưu lý do hủy vé, đồng thời thu hồi ghế về kho và vô hiệu hóa các vé điện tử liên quan. |
 | Primary actor | Customer (hoặc kích hoạt tự động từ UC-07). |
 | Supporting actors | Frontend React, Payment Service (`:8004`), Booking Service (`:8003`), Ticket Service (`:8005`), Reporting Service (`:8007`), Notification Service (`:8006`), SMTP Mail Server. |
 | Offstage actors | Ngân hàng phát hành thẻ, Bộ phận Kế toán Sàn. |
-| Tiền điều kiện | Giao dịch đã thanh toán thành công và còn số dư chưa hoàn. |
-| Kích hoạt | Khách hàng yêu cầu hoàn tiền ở lịch sử giao dịch hoặc hệ thống tự động gọi khi hủy sự kiện. |
-| Luồng chính | 1) Kiểm tra quyền yêu cầu hoàn tiền và số tiền hoàn hợp lệ. 2) Ghi nhận giao dịch hoàn tiền thành công. 3) Hủy đơn hàng tương ứng, trả ghế/vé đứng về kho và hủy hiệu lực toàn bộ vé điện tử thuộc đơn. 4) Cập nhật trừ doanh thu ròng ở báo cáo và gửi email thông báo hoàn tiền (gọi kèm UC-15). |
-| Ngoại lệ | Số tiền yêu cầu vượt quá số đã thanh toán hoặc giao dịch chưa thành công: từ chối yêu cầu. |
-| Hậu điều kiện | Khoản hoàn tiền được ghi nhận; ghế trống trở lại và vé cũ hết hiệu lực sử dụng. |
+| Tiền điều kiện | Giao dịch đã thanh toán thành công, còn số dư chưa hoàn và vé chưa check-in. |
+| Kích hoạt | Khách hàng nhấn Hủy vé & Hoàn tiền ở lịch sử thanh toán (mở cửa sổ nhập lý do hủy vé) hoặc hệ thống tự động gọi khi hủy sự kiện. |
+| Luồng chính | 1) Khách hàng chọn hoặc nhập lý do hủy vé trong cửa sổ xác nhận. 2) Hệ thống kiểm tra quyền yêu cầu hoàn tiền và số tiền hoàn hợp lệ. 3) Ghi nhận giao dịch hoàn tiền thành công kèm lý do vào `payment_refunds`. 4) Hủy đơn hàng tương ứng, trả ghế/vé đứng về kho và hủy hiệu lực toàn bộ vé điện tử thuộc đơn. 5) Cập nhật trừ doanh thu ròng ở báo cáo và gửi email thông báo hoàn tiền (gọi kèm UC-15). |
+| Ngoại lệ | Lý do trống, số tiền yêu cầu vượt quá số đã thanh toán hoặc giao dịch chưa thành công: từ chối yêu cầu. |
+| Hậu điều kiện | Khoản hoàn tiền và lý do hủy được ghi nhận; ghế trống trở lại và vé cũ hết hiệu lực sử dụng. |
 
 ---
 
 ## PHÂN HỆ 4: VÉ ĐIỆN TỬ & CHECK-IN (TICKET SERVICE)
 
-### UC-13 — Quản lý vé điện tử (Xem vé, Zoom vé QR & Sang nhượng)
+### UC-13 — Quản lý vé điện tử (Xem vé, Phóng to QR & Sang nhượng)
 
 | Thuộc tính | Đặc tả |
 | :--- | :--- |
-| Mục tiêu | Cho phép Khách hàng xem thông tin vé trong tab "Vé của tôi", phóng lớn (Zoom) thẻ vé điện tử kèm mã QR độ nét cao để quét tại cổng và chuyển nhượng vé hợp lệ sang người khác. |
+| Mục tiêu | Cho phép Khách hàng xem thông tin vé trong tab "Vé của tôi", phóng lớn thẻ vé điện tử kèm mã QR độ nét cao để quét tại cổng và chuyển nhượng vé hợp lệ sang người khác. |
 | Primary actor | Customer. |
 | Supporting actors | Frontend React, Ticket Service (`:8005`), Booking Service (`:8003`), Notification Service (`:8006`). |
 | Offstage actors | Ban tổ chức sự kiện. |
 | Tiền điều kiện | Đã đăng nhập; có vé đã phát hành thuộc sở hữu của Khách hàng. |
-| Kích hoạt | Mở tab "Vé của tôi", nhấn nút "🔍 Zoom vé" trên thẻ vé, hoặc chọn "Sang nhượng vé" đối với vé chưa sử dụng. |
-| Luồng chính | 1) Hệ thống đồng bộ và hiển thị danh sách vé kèm ảnh mã QR chuẩn ISO/IEC 18004, vị trí chỗ ngồi và trạng thái vé. 2) Khi khách nhấn "🔍 Zoom vé": hệ thống mở cửa sổ phóng lớn Vé điện tử trên nền sáng tương phản cao kèm chi tiết ghế/khu vực và nút sao chép chuỗi QR để thuận tiện đưa vào camera soát vé. 3) Khi khách chọn "Sang nhượng vé": nhập thông tin người nhận và xác nhận; hệ thống chuyển chủ sở hữu, vô hiệu hóa mã QR cũ, cấp mã QR mới (`qr_version + 1`), ghi lịch sử chuyển nhượng và gửi thông báo cho người nhận (gọi kèm UC-15). |
+| Kích hoạt | Mở tab "Vé của tôi", nhấn nút "Phóng to QR" trên thẻ vé, hoặc chọn "Sang nhượng vé" đối với vé chưa sử dụng. |
+| Luồng chính | 1) Hệ thống đồng bộ và hiển thị danh sách vé kèm ảnh mã QR chuẩn ISO/IEC 18004, vị trí chỗ ngồi và trạng thái vé. 2) Khi khách nhấn "Phóng to QR": hệ thống mở cửa sổ phóng lớn Vé điện tử trên nền sáng tương phản cao kèm chi tiết ghế/khu vực và nút sao chép chuỗi QR để thuận tiện đưa vào camera soát vé. 3) Khi khách chọn "Sang nhượng vé": nhập thông tin người nhận và xác nhận; hệ thống chuyển chủ sở hữu, vô hiệu hóa mã QR cũ, cấp mã QR mới (`qr_version + 1`), ghi lịch sử chuyển nhượng và gửi thông báo cho người nhận (gọi kèm UC-15). |
 | Ngoại lệ | Chuyển vé cho chính mình, không phải chủ vé hoặc vé đã check-in/đã hủy: từ chối chuyển nhượng. |
 | Hậu điều kiện | Khách hàng xem hoặc phóng to được vé điện tử để check-in nhanh chóng; nếu sang nhượng thì vé thuộc về người nhận với mã QR mới. |
 
@@ -229,8 +229,8 @@ Tài liệu đặc tả **16 Use Cases cốt lõi** (bao phủ đầy đủ 100%
 | Supporting actors | Frontend React, Ticket Service (`:8005`), Identity Service (`:8001`), Reporting Service (`:8007`). |
 | Offstage actors | Ban tổ chức sự kiện, Bộ phận Kế toán Sàn. |
 | Tiền điều kiện | Đã đăng nhập với vai trò Nhân viên và được phân công quyền tương ứng (`CHECKIN`, `VIEW_ATTENDEES`) tại sự kiện. |
-| Kích hoạt | Mở màn hình Soát vé, bật cửa sổ "📷 Mở Camera Quét QR", chọn ảnh QR từ máy, nhấn "Quét QR →" từ danh sách khách hoặc dán/nhập mã vé. |
-| Luồng chính | 1) Hệ thống tải danh sách khách tham dự và trạng thái vào cổng của sự kiện nhân viên đang trực. 2) Nhân viên mở cửa sổ Camera để đưa mã QR của khách vào khung ngắm (hệ thống tự động chọn camera vật lý, chỉ hiện tùy chọn đổi camera khi thiết bị có từ 2 camera trở lên và hỗ trợ đọc cả khung hình webcam lật gương), hoặc tải ảnh QR / dán mã QR. 3) Ngay khi nhận diện được mã QR, hệ thống tự động đóng cửa sổ camera và kích hoạt xác thực tức thời (không cần bấm nút xác thực thủ công): kiểm tra chữ ký HMAC-SHA256, phiên bản QR, đúng sự kiện và vé chưa từng qua cổng. 4) Đánh dấu vé đã vào cổng (`USED`), ghi nhật ký soát vé và cộng lượt tham dự sang hệ thống báo cáo. |
+| Kích hoạt | Mở màn hình Soát vé, bật cửa sổ "Mở Camera QR", chọn ảnh QR từ máy, nhấn "Quét QR" từ danh sách khách hoặc dán/nhập mã vé. |
+| Luồng chính | 1) Hệ thống tải danh sách khách tham dự và trạng thái vào cổng của sự kiện nhân viên đang trực. 2) Nhân viên mở cửa sổ Camera để đưa mã QR của khách vào khung ngắm (hệ thống tự động chọn camera vật lý, chỉ hiện tùy chọn đổi camera khi thiết bị có từ 2 camera trở lên và hỗ trợ đọc cả khung hình webcam lật gương), hoặc tải ảnh QR / dán mã QR. 3) Ngay khi nhận diện được mã QR, hệ thống tự động đóng cửa sổ camera và kích hoạt xác thực tức thời: kiểm tra chữ ký HMAC-SHA256, phiên bản QR, đúng sự kiện và vé chưa từng qua cổng. 4) Đánh dấu vé đã vào cổng (`CHECKED_IN`), ghi nhật ký soát vé và cộng lượt tham dự sang hệ thống báo cáo. |
 | Ngoại lệ | Vé giả, sai sự kiện, vé đã hủy, mã QR cũ sau chuyển nhượng hoặc vé đã check-in trước đó: từ chối cho vào cổng, hiển thị cảnh báo đỏ và lưu nhật ký quét lỗi. Thiết bị không có camera hoặc chưa cấp quyền camera: cho phép chọn file ảnh QR hoặc dán mã để tự động xác thực. Không có quyền tương ứng: khóa chức năng. |
 | Hậu điều kiện | Vé hợp lệ được tự động ghi nhận check-in ngay sau khi quét một lần duy nhất; danh sách khách cập nhật trạng thái tức thời. |
 
@@ -242,15 +242,15 @@ Tài liệu đặc tả **16 Use Cases cốt lõi** (bao phủ đầy đủ 100%
 
 | Thuộc tính | Đặc tả |
 | :--- | :--- |
-| Mục tiêu | Tự động gửi email thông báo theo các sự kiện nghiệp vụ, thử lại khi gặp lỗi đường truyền và nhắc lịch tham dự trước giờ khai mạc 24 giờ. |
-| Primary actor | Không có (tự động kích hoạt ngầm từ UC-04, UC-07, UC-09, UC-10, UC-12, UC-13 hoặc tác vụ nền Task Scheduler). |
+| Mục tiêu | Tự động gửi email thông báo theo các sự kiện nghiệp vụ, thử lại khi gặp lỗi đường truyền và nhắc lịch tham dự trước giờ khai mạc 24 giờ kèm file lịch `.ics`. |
+| Primary actor | Không có (tự động kích hoạt ngầm từ UC-04, UC-07, UC-10, UC-12, UC-13 hoặc tác vụ nền Task Scheduler). |
 | Supporting actors | Notification Service (`:8006`), Event Service (`:8002`), Ticket Service (`:8005`), SMTP Mail Server. |
 | Offstage actors | Khách hàng tham dự sự kiện. |
 | Tiền điều kiện | Có mẫu thông báo phù hợp và địa chỉ nhận hợp lệ. |
 | Kích hoạt | Nhận yêu cầu thông báo từ các dịch vụ nghiệp vụ khác hoặc chu kỳ quét tự động của tác vụ nền (Background Task Scheduler). |
-| Luồng chính | 1) Lấy mẫu thông báo và ghép nội dung chi tiết tương ứng. 2) Với nhắc lịch 24h: tìm các sự kiện sắp diễn ra và danh sách người giữ vé hợp lệ. 3) Gửi email tới người nhận và lưu nhật ký kết quả. 4) Nếu gửi lỗi tạm thời, tự động xếp hàng thử lại ở lần quét kế tiếp. |
+| Luồng chính | 1) Lấy mẫu thông báo và ghép nội dung chi tiết tương ứng. 2) Với nhắc lịch 24h: tìm các sự kiện sắp diễn ra trong vòng 24 giờ, tạo file lịch `.ics` đính kèm (`attachment_name`, `attachment_content`) và lấy danh sách người giữ vé hợp lệ. 3) Gửi email tới người nhận qua SMTP và lưu nhật ký kết quả. 4) Nếu gửi lỗi tạm thời, tự động xếp hàng thử lại ở lần quét kế tiếp. |
 | Ngoại lệ | Sự kiện đã hủy, vé đã hoàn tiền hoặc lỗi gửi vượt số lần thử lại: bỏ qua gửi nhắc hoặc đánh dấu thất bại. |
-| Hậu điều kiện | Người dùng nhận được đầy đủ thông báo kịp thời và lịch sử gửi được lưu vết. |
+| Hậu điều kiện | Người dùng nhận được đầy đủ thông báo kịp thời (kèm file lịch `.ics` cho nhắc lịch 24h) và lịch sử gửi được lưu vết. |
 
 ---
 

@@ -27,7 +27,7 @@ Tài liệu thiết kế Use Case dưới đây đồng bộ hoàn toàn với *
 
 #### Nhóm B2 — 7 Microservices nội bộ của Nền tảng (Internal Service Supporting Actors)
 4. **1. Identity Service (`:8001`)**: Quản lý tài khoản, cấp & làm mới JWT Token (giới hạn phiên tối đa 2 tiếng), kiểm soát phân quyền RBAC, duyệt hồ sơ Ban tổ chức, quản lý danh sách nhân sự riêng từng tổ chức.
-5. **2. Event Service (`:8002`)**: Quản lý vòng đời sự kiện, sơ đồ ghế (`Grid Map`), kiểm tra điều kiện mua vé (khung giờ mở bán, email sinh viên `@tdtu.edu.vn`, giới hạn vé/đơn, giá động Early Bird).
+5. **2. Event Service (`:8002`)**: Quản lý vòng đời sự kiện, sơ đồ ghế (`Grid Map`), kiểm tra điều kiện mua vé (khung ngày giờ mở bán, giới hạn vé/đơn, giá động Early Bird).
 6. **3. Booking Service (`:8003`)**: Khóa ghế nguyên tử chống bán lố, quản lý giữ chỗ 10 phút (`TTL`) và tồn kho vé đứng, tự động thu hồi chỗ quá hạn.
 7. **4. Payment Service (`:8004`)**: Tạo phiên thanh toán VNPay, chống trừ tiền 2 lần (`Idempotency Key`) và xử lý hoàn tiền (`Refund`).
 8. **5. Ticket Service (`:8005`)**: Phát hành vé điện tử (`x-internal-key`), sinh ảnh mã QR chuẩn `ISO/IEC 18004` ký số `HMAC-SHA256`, đổi mã QR mới khi sang nhượng (`qr_version + 1`), tự động xác thực check-in qua camera chống quay vòng vé.
@@ -138,7 +138,6 @@ flowchart LR
     UC04 -. "<<include>>" .-> UC15
     UC07 -. "<<include>>" .-> UC12
     UC07 -. "<<include>>" .-> UC15
-    UC09 -. "<<include>>" .-> UC15
     UC10 -. "<<include>>" .-> UC15
     UC12 -. "<<include>>" .-> UC15
     UC13 -. "<<include>>" .-> UC15
@@ -276,7 +275,6 @@ Admin --> UC16
 UC04 ..> UC15 : <<include>>
 UC07 ..> UC12 : <<include>>
 UC07 ..> UC15 : <<include>>
-UC09 ..> UC15 : <<include>>
 UC10 ..> UC15 : <<include>>
 UC12 ..> UC15 : <<include>>
 UC13 ..> UC15 : <<include>>

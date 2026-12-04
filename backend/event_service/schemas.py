@@ -103,8 +103,6 @@ class TicketTypeCreateRequest(BaseModel):
     description: Optional[str] = Field(None, max_length=255, examples=["Ưu đãi dành riêng cho sinh viên TDTU"])
     total_quantity: int = Field(..., ge=1, examples=[200])
     max_per_order: int = Field(default=4, ge=1, le=20, examples=[4], description="Tối đa số vé mỗi đơn (mặc định 4)")
-    is_student_only: bool = Field(default=False, description="Ràng buộc email trường học")
-    student_email_domain: Optional[str] = Field(None, examples=["@tdtu.edu.vn"])
     sale_start_time: Optional[datetime] = Field(None, description="Thời gian bắt đầu bán vé")
     sale_end_time: Optional[datetime] = Field(None, description="Thời gian kết thúc bán vé (mặc định là trước thời gian diễn ra sự kiện)")
     base_price: Optional[Decimal] = Field(None, ge=0, examples=[300000], description="Giá vé mặc định nếu tạo nhanh")
@@ -116,8 +114,6 @@ class TicketTypeUpdateRequest(BaseModel):
     description: Optional[str] = Field(None, max_length=255)
     total_quantity: Optional[int] = Field(None, ge=1)
     max_per_order: Optional[int] = Field(None, ge=1, le=20)
-    is_student_only: Optional[bool] = None
-    student_email_domain: Optional[str] = None
     sale_start_time: Optional[datetime] = None
     sale_end_time: Optional[datetime] = None
     base_price: Optional[Decimal] = Field(None, ge=0)
@@ -133,8 +129,6 @@ class TicketTypeResponse(BaseModel):
     description: Optional[str] = None
     total_quantity: int
     max_per_order: int
-    is_student_only: bool
-    student_email_domain: Optional[str] = None
     sale_start_time: Optional[datetime] = None
     sale_end_time: Optional[datetime] = None
     current_price: Optional[float] = None
@@ -180,7 +174,7 @@ class EventStatusUpdateRequest(BaseModel):
 
 class EventCancelVerifyRequest(BaseModel):
     password: str = Field(..., min_length=1, description="Mật khẩu hiện tại của tài khoản Ban tổ chức")
-    otp_code: str = Field(..., min_length=6, max_length=6, description="Mã bảo mật OTP 6 chữ số")
+    otp_code: Optional[str] = Field(default=None, max_length=6, description="Tùy chọn (không bắt buộc)")
     confirm_title: str = Field(..., min_length=1, description="Nhập chính xác tên sự kiện để xác nhận hủy")
     reason: str = Field(..., min_length=10, max_length=500, description="Lý do hủy sự kiện (tối thiểu 10 ký tự)")
 

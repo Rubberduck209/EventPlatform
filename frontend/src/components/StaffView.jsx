@@ -1,8 +1,58 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import ToastNotification from './ToastNotification';
+import { formatDateTimeVN } from './DateTimePicker';
 
 const cleanName = (val) => (val ? String(val).replace(/\s*\([^)]*\)/g, '').trim() : '');
+
+const SCAN_STYLES = {
+  SUCCESS: { color: '#16a34a', bg: '#f0fdf4', title: '✓ CHECK-IN THÀNH CÔNG' },
+  ALREADY_CHECKED_IN: { color: '#d97706', bg: '#fffbeb', title: '⚠ VÉ ĐÃ CHECK-IN TRƯỚC ĐÓ' },
+  WRONG_EVENT: { color: '#dc2626', bg: '#fef2f2', title: '✕ VÉ CỦA SỰ KIỆN KHÁC' },
+  CANCELLED: { color: '#dc2626', bg: '#fef2f2', title: '✕ VÉ ĐÃ BỊ HỦY' },
+  OLD_QR: { color: '#dc2626', bg: '#fef2f2', title: '✕ QR ĐÃ HẾT HIỆU LỰC' },
+  NOT_FOUND: { color: '#dc2626', bg: '#fef2f2', title: '✕ KHÔNG TÌM THẤY VÉ' },
+  INVALID_SIGNATURE: { color: '#dc2626', bg: '#fef2f2', title: '✕ QR KHÔNG HỢP LỆ' },
+};
+
+const fmtDateTime = (v) => (v ? formatDateTimeVN(v) : '-');
+
+// Thẻ hiển thị thông tin vé ngay sau mỗi lần quét QR
+function ScanResultCard({ scan, onClose }) {
+  const st = SCAN_STYLES[scan.result] || { color: '#dc2626', bg: '#fef2f2', title: '✕ KHÔNG THỂ CHECK-IN' };
+  const t = scan.ticket;
+  const rows = t
+    ? [
+        ['Sự kiện', t.event_title],
+        ['Thời gian', fmtDateTime(t.event_start_time)],
+        ['Địa điểm', t.venue || '-'],
+        ['Hạng vé', t.ticket_type_name],
+        ['Vị trí', t.seat_id ? `Ghế ${t.seat_id}` : 'Vé đứng'],
+        ['Chủ vé', t.owner_name],
+        ['Mã vé', t.ticket_code],
+        ...(t.checked_in_at ? [['Check-in lúc', `${fmtDateTime(t.checked_in_at)}${t.checked_in_by ? ` (NV #${t.checked_in_by})` : ''}`]] : []),
+      ]
+    : [];
+  return (
+    <div style={{ border: `1px solid ${st.color}`, borderRadius: 10, overflow: 'hidden', marginBottom: '1rem' }}>
+      <div style={{ background: st.bg, color: st.color, padding: '0.75rem 1rem', display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
+        <div>
+          <div style={{ fontWeight: 800, fontSize: '1rem' }}>{st.title}</div>
+          <div style={{ fontSize: '0.82rem', marginTop: 2 }}>{scan.message}</div>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Đóng" style={{ background: 'transparent', border: 'none', color: st.color, cursor: 'pointer', fontSize: '1rem', alignSelf: 'flex-start' }}>
+          ✕
+        </button>
+      </div>
+      {rows.map(([k, v]) => (
+        <div key={k} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', padding: '0.45rem 1rem', borderTop: '1px solid #e2e8f0', fontSize: '0.84rem' }}>
+          <span style={{ color: 'var(--text-muted)', flexShrink: 0 }}>{k}</span>
+          <strong style={{ textAlign: 'right', wordBreak: 'break-word' }}>{v}</strong>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function StaffView({ user, onLogout }) {
   const [assignments, setAssignments] = useState([]);
@@ -11,6 +61,7 @@ export default function StaffView({ user, onLogout }) {
 
   const [ticketCodeInput, setTicketCodeInput] = useState('');
   const [scanResult, setScanResult] = useState(null);
+  const [lastScan, setLastScan] = useState(null); // kết quả + thông tin vé của lần quét gần nhất
   const [checkinHistory, setCheckinHistory] = useState([]);
 
   const [attendeeSearch, setAttendeeSearch] = useState('');
@@ -96,12 +147,14 @@ export default function StaffView({ user, onLogout }) {
         ? new Date(res.checked_in_at).toLocaleTimeString('vi-VN')
         : new Date().toLocaleTimeString('vi-VN');
 
+      const typeLabel = res.ticket?.ticket_type_name || `Hạng #${res.ticket_type_id}`;
       const newEntry = {
         ticketCode: res.ticket_code,
         attendee: res.owner_name || 'Khách tham dự',
-        seat: res.seat_id ? `Ghế ${res.seat_id}` : `Vé đứng (Hạng #${res.ticket_type_id})`,
+        seat: res.seat_id ? `Ghế ${res.seat_id}` : `Vé đứng (${typeLabel})`,
         time: nowTime,
       };
+      setLastScan({ result: 'SUCCESS', message: res.message, ticket: res.ticket || null });
 
       setCheckinHistory((prev) => [newEntry, ...prev]);
       setScanResult({
@@ -112,14 +165,17 @@ export default function StaffView({ user, onLogout }) {
       await fetchEventTickets(selectedEventId);
     } catch (err) {
       let errMsg = err.message || 'Check-in thất bại!';
+      let scanInfo = null;
       try {
         const parsed = JSON.parse(errMsg);
         if (parsed && parsed.message) {
           errMsg = `[${parsed.result || 'ERROR'}] ${parsed.message}`;
+          scanInfo = { result: parsed.result || 'ERROR', message: parsed.message, ticket: parsed.ticket || null };
         }
       } catch (_) {
         // giữ nguyên chuỗi lỗi
       }
+      setLastScan(scanInfo || { result: 'ERROR', message: errMsg, ticket: null });
       setScanResult({
         text: errMsg,
         type: 'error',
@@ -374,46 +430,52 @@ export default function StaffView({ user, onLogout }) {
   return (
     <div style={{ minHeight: '100vh', background: '#f1f5f9' }}>
       <div className="layout-staff">
-        <div className="staff-topbar">
-          <div>
-            <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600 }}>
-              EVENTHUB GATE CHECK-IN TERMINAL
-            </div>
-            <h1 style={{ fontSize: '1.2rem', fontWeight: 700 }}>
-              Hệ Thống Soát Vé Sự Kiện — {cleanName(user.full_name)}
-            </h1>
-          </div>
+        <div
+          className="staff-topbar"
+          style={{
+            background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #1d4ed8 100%)',
+          }}
+        >
+          <h1 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0 }}>
+            Soát vé — {cleanName(user.full_name)}
+          </h1>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
             {assignments.length > 0 && (
               <select
                 className="form-input"
-                style={{ width: 'auto', padding: '0.45rem 0.75rem', fontSize: '0.84rem' }}
+                style={{ width: 'auto', height: 38, padding: '0.35rem 0.75rem', fontSize: '0.84rem' }}
                 value={selectedEventId || ''}
                 onChange={(e) => {
                   setSelectedEventId(Number(e.target.value));
                   setScanResult(null);
+                  setLastScan(null);
                 }}
               >
                 {assignments.map((a) => (
                   <option key={a.id} value={a.event_id}>
-                    Sự kiện #{a.event_id}: {a.event_title} — {cleanName(a.staff_role_title)}
+                    #{a.event_id} — {a.event_title}
                   </option>
                 ))}
               </select>
             )}
             <button
               type="button"
-              className="btn btn-outline"
+              className="btn landing-btn-ghost"
               onClick={() => {
                 fetchAssignments();
                 if (selectedEventId) fetchEventTickets(selectedEventId);
               }}
-              style={{ padding: '0.45rem 0.85rem' }}
+              style={{ height: 38, padding: '0 0.85rem', fontSize: '0.82rem' }}
             >
               Làm mới
             </button>
-            <button type="button" className="btn btn-outline" onClick={onLogout} style={{ padding: '0.45rem 0.85rem' }}>
+            <button
+              type="button"
+              className="btn landing-btn-light"
+              onClick={onLogout}
+              style={{ height: 38, padding: '0 0.9rem', fontSize: '0.82rem' }}
+            >
               Đăng xuất
             </button>
           </div>
@@ -435,34 +497,17 @@ export default function StaffView({ user, onLogout }) {
             <div className="staff-split">
               <div className="card" style={{ marginBottom: 0 }}>
                 <div className="card-header">
-                  <div>
-                    <div className="card-title">Quét mã vé Check-in</div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      Vị trí: <strong>{cleanName(currentAssignment.staff_role_title)}</strong>
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    {hasCheckinPermission && (
-                      <button
-                        type="button"
-                        className="btn btn-outline"
-                        style={{
-                          padding: '0.35rem 0.75rem',
-                          fontSize: '0.78rem',
-                          fontWeight: 700,
-                          color: '#1d4ed8',
-                          borderColor: '#93c5fd',
-                          background: '#eff6ff',
-                        }}
-                        onClick={() => setCameraOpen(true)}
-                      >
-                        📷 Mở Camera quét QR
-                      </button>
-                    )}
-                    <span className={`badge ${hasCheckinPermission ? 'badge-APPROVED' : 'badge-REJECTED'}`}>
-                      {hasCheckinPermission ? 'CHECKIN' : 'Bị khóa'}
-                    </span>
-                  </div>
+                  <div className="card-title">Soát vé</div>
+                  {hasCheckinPermission && (
+                    <button
+                      type="button"
+                      className="btn btn-blue"
+                      style={{ padding: '0.36rem 0.8rem', fontSize: '0.78rem' }}
+                      onClick={() => setCameraOpen(true)}
+                    >
+                      Mở Camera QR
+                    </button>
+                  )}
                 </div>
 
                 {hasCheckinPermission ? (
@@ -473,7 +518,7 @@ export default function StaffView({ user, onLogout }) {
                           type="text"
                           required
                           className="form-input mono"
-                          placeholder="Dán chuỗi QR (tự động xác thực ngay) hoặc nhập mã TK-..."
+                          placeholder="Nhập mã vé hoặc dán chuỗi QR..."
                           value={ticketCodeInput}
                           onChange={(e) => setTicketCodeInput(e.target.value)}
                           onPaste={(e) => {
@@ -486,21 +531,23 @@ export default function StaffView({ user, onLogout }) {
                           }}
                         />
                         <button type="submit" className="btn btn-primary" style={{ whiteSpace: 'nowrap' }}>
-                          Xác thực vé
+                          Xác thực
                         </button>
                       </div>
                     </form>
 
                     <ToastNotification msg={scanResult} onClose={() => setScanResult(null)} />
 
-                    <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
-                      LỊCH SỬ SOÁT VÉ TRONG CA
+                    {lastScan && <ScanResultCard scan={lastScan} onClose={() => setLastScan(null)} />}
+
+                    <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '0.5rem', textTransform: 'uppercase' }}>
+                      Lịch sử quét
                     </div>
                     <table className="data-table">
                       <thead>
                         <tr>
                           <th>Mã vé</th>
-                          <th>Khách tham dự</th>
+                          <th>Khách</th>
                           <th>Thời gian</th>
                         </tr>
                       </thead>
@@ -508,15 +555,15 @@ export default function StaffView({ user, onLogout }) {
                         {checkinHistory.length === 0 ? (
                           <tr>
                             <td colSpan="3" style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '1.25rem' }}>
-                              Chưa có lượt quét vé nào trong phiên này.
+                              Chưa có lượt quét
                             </td>
                           </tr>
                         ) : (
                           checkinHistory.map((item, idx) => (
                             <tr key={idx}>
                               <td className="mono"><strong>{item.ticketCode}</strong></td>
-                              <td>{item.attendee} — {item.seat}</td>
-                              <td style={{ color: 'var(--success)', fontWeight: 600 }}>{item.time}</td>
+                              <td>{cleanName(item.attendee)} — {item.seat}</td>
+                              <td style={{ color: 'var(--success)', fontWeight: 600, whiteSpace: 'nowrap' }}>{item.time}</td>
                             </tr>
                           ))
                         )}
@@ -525,17 +572,14 @@ export default function StaffView({ user, onLogout }) {
                   </>
                 ) : (
                   <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', background: 'var(--bg-page)', borderRadius: 8 }}>
-                    Tài khoản không được cấp quyền soát vé tại sự kiện này.
+                    Không có quyền soát vé
                   </div>
                 )}
               </div>
 
               <div className="card" style={{ marginBottom: 0 }}>
                 <div className="card-header">
-                  <span className="card-title">Danh sách Khách tham dự</span>
-                  <span className={`badge ${hasViewPermission ? 'badge-APPROVED' : 'badge-REJECTED'}`}>
-                    {hasViewPermission ? 'VIEW_ATTENDEES' : 'Bị khóa'}
-                  </span>
+                  <span className="card-title">Khách tham dự</span>
                 </div>
 
                 {hasViewPermission ? (
@@ -544,81 +588,65 @@ export default function StaffView({ user, onLogout }) {
                       <input
                         type="text"
                         className="form-input"
-                        placeholder="Tra cứu tên khách, email hoặc mã vé..."
+                        placeholder="Tìm tên khách hoặc mã vé..."
                         value={attendeeSearch}
                         onChange={(e) => setAttendeeSearch(e.target.value)}
                       />
                     </div>
 
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th>Chủ sở hữu</th>
-                          <th>Mã vé</th>
-                          <th>Vị trí</th>
-                          <th>Trạng thái</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {ticketsLoading ? (
+                    <div style={{ overflowX: 'auto' }}>
+                      <table className="data-table">
+                        <thead>
                           <tr>
-                            <td colSpan="4" style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '1.5rem' }}>
-                              Đang tải danh sách vé từ Ticket Service...
-                            </td>
+                            <th>Khách hàng</th>
+                            <th>Mã vé</th>
+                            <th>Vị trí</th>
+                            <th>Trạng thái</th>
                           </tr>
-                        ) : filteredAttendees.length === 0 ? (
-                          <tr>
-                            <td colSpan="4" style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '1.5rem' }}>
-                              Chưa có vé nào được phát hành cho sự kiện này.
-                            </td>
-                          </tr>
-                        ) : (
-                          filteredAttendees.map((a) => {
-                            const isCheckedIn = a.status === 'CHECKED_IN';
-                            const isCancelled = a.status === 'CANCELLED';
-                            const checkinTime = a.checked_in_at
-                              ? new Date(a.checked_in_at).toLocaleTimeString('vi-VN')
-                              : '';
-                            return (
-                              <tr key={a.ticket_code}>
-                                <td>
-                                  <strong>{a.owner_name}</strong>
-                                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                                    User #{a.owner_user_id} • Đơn #{a.booking_id} • QR v{a.qr_version}
-                                  </div>
-                                </td>
-                                <td className="mono" style={{ fontSize: '0.8rem' }}>{a.ticket_code}</td>
-                                <td>{a.seat_id ? `Ghế ${a.seat_id}` : `Vé đứng (Hạng #${a.ticket_type_id})`}</td>
-                                <td>
-                                  {isCheckedIn ? (
-                                    <span className="badge badge-APPROVED">
-                                      Đã vào {checkinTime ? `lúc ${checkinTime}` : ''}
-                                    </span>
-                                  ) : isCancelled ? (
-                                    <span className="badge badge-REJECTED">Đã hủy</span>
-                                  ) : (
-                                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                        </thead>
+                        <tbody>
+                          {ticketsLoading ? (
+                            <tr>
+                              <td colSpan="4" style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '1.5rem' }}>
+                                Đang tải...
+                              </td>
+                            </tr>
+                          ) : filteredAttendees.length === 0 ? (
+                            <tr>
+                              <td colSpan="4" style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '1.5rem' }}>
+                                Chưa có vé
+                              </td>
+                            </tr>
+                          ) : (
+                            filteredAttendees.map((a) => {
+                              const isCheckedIn = a.status === 'CHECKED_IN';
+                              const isCancelled = a.status === 'CANCELLED';
+                              const checkinTime = a.checked_in_at
+                                ? new Date(a.checked_in_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+                                : '';
+                              return (
+                                <tr key={a.ticket_code}>
+                                  <td style={{ fontWeight: 600 }}>{cleanName(a.owner_name)}</td>
+                                  <td className="mono" style={{ fontSize: '0.8rem', whiteSpace: 'nowrap' }}>{a.ticket_code}</td>
+                                  <td style={{ whiteSpace: 'nowrap' }}>{a.seat_id ? `Ghế ${a.seat_id}` : 'Vé đứng'}</td>
+                                  <td style={{ whiteSpace: 'nowrap' }}>
+                                    {isCheckedIn ? (
+                                      <span className="badge badge-APPROVED">
+                                        Đã vào{checkinTime ? ` ${checkinTime}` : ''}
+                                      </span>
+                                    ) : isCancelled ? (
+                                      <span className="badge badge-REJECTED">Đã hủy</span>
+                                    ) : (
                                       <span className="badge badge-PENDING">Chưa vào</span>
-                                      {hasCheckinPermission && a.qr_text && (
-                                        <button
-                                          type="button"
-                                          className="btn btn-outline"
-                                          style={{ padding: '0.18rem 0.45rem', fontSize: '0.7rem' }}
-                                          title="Quét và xác thực vé này ngay lập tức"
-                                          onClick={() => performCheckin(a.qr_text)}
-                                        >
-                                          Quét QR →
-                                        </button>
-                                      )}
-                                    </div>
-                                  )}
-                                </td>
-                              </tr>
-                            );
-                          })
-                        )}
-                      </tbody>
-                    </table>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
                   </>
                 ) : (
                   <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', background: 'var(--bg-page)', borderRadius: 8 }}>

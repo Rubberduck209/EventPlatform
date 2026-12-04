@@ -1,12 +1,12 @@
 # Sơ Đồ ERD Tổng Hợp Toàn Hệ Thống (Master ERD & Tương Tác Logic Qua FastAPI Giữa 7 Microservices)
 
-Tài liệu này thiết kế **1 Sơ đồ ERD Tổng hợp duy nhất** bao gồm toàn bộ **7 Databases (24 bảng)**, thể hiện rõ:
+Tài liệu này thiết kế **1 Sơ đồ ERD Tổng hợp duy nhất** bao gồm toàn bộ **7 Databases (25 bảng)**, thể hiện rõ:
 * **Đường nét liền (`||--o{`)**: Khóa ngoại vật lý (`Physical Foreign Key`) giữa các bảng trong **cùng 1 Database**.
 * **Đường nét đứt (`||..o{`)**: Khóa tham chiếu logic (`Logical Foreign Key`) giữa **2 Microservices khác nhau**, được đồng bộ và kiểm tra toàn vẹn thông qua **các lời gọi FastAPI REST API / JWT**.
 
 ---
 
-## 1. Sơ Đồ ERD Tổng Hợp 24 Bảng & Luồng Đồng Bộ FastAPI (Mermaid `erDiagram`)
+## 1. Sơ Đồ ERD Tổng Hợp 25 Bảng & Luồng Đồng Bộ FastAPI (Mermaid `erDiagram`)
 
 ```mermaid
 erDiagram
@@ -21,7 +21,6 @@ erDiagram
         enum status "ACTIVE | INACTIVE | PENDING_APPROVAL"
         varchar google_id UK
         varchar auth_provider "LOCAL | GOOGLE"
-        bigint created_by_organizer_id "FK nội bộ: STAFF -> ORGANIZER"
         timestamp created_at
     }
 
@@ -34,6 +33,13 @@ erDiagram
         enum approval_status "PENDING | APPROVED | REJECTED"
         bigint approved_by_admin_id
         timestamp approved_at
+    }
+
+    STAFF_PROFILES {
+        bigint user_id PK, FK "FK -> users.id"
+        bigint organizer_id FK "FK -> users.id (ORGANIZER)"
+        varchar username "UK(organizer_id, username)"
+        timestamp created_at
     }
 
     EVENT_STAFF_ASSIGNMENTS {
@@ -99,8 +105,6 @@ erDiagram
         varchar name
         int total_quantity
         int max_per_order
-        boolean is_student_only
-        varchar student_email_domain
         datetime sale_start_time
         datetime sale_end_time
     }
@@ -234,15 +238,19 @@ erDiagram
     }
 
     NOTIFICATIONS {
-        bigint id PK
-        bigint recipient_user_id "Logical FK -> identity_db.users.id"
+        int id PK
+        varchar dedupe_key UK "Chống gửi trùng"
+        varchar recipient_user_id "Logical FK -> identity_db.users.id"
         varchar recipient_destination
-        enum channel
+        varchar channel "EMAIL | SMS | IN_APP"
         varchar template_code FK "FK -> notification_templates.template_code"
         varchar rendered_subject
-        bigint event_reference_id "Logical FK -> event_db.events.id"
-        enum status "PENDING | SENT | FAILED"
-        tinyint retry_count
+        varchar attachment_name "Tên file đính kèm (.ics)"
+        longtext attachment_content "Nội dung file đính kèm (.ics)"
+        varchar event_reference_id "Logical FK -> event_db.events.id"
+        varchar status "PENDING | PROCESSING | SENT | FAILED"
+        int retry_count
+        datetime next_retry_at
         datetime sent_at
     }
 
@@ -283,9 +291,10 @@ erDiagram
     %% ========================================================================
     %% QUAN HỆ KHÓA NGOẠI TRONG CÙNG DATABASE (GIÚP CÁC BẢNG CÙNG DB NẰM SÁT NHAU)
     %% ========================================================================
-    %% 1. Cụm identity_db (3 bảng nằm sát nhau)
+    %% 1. Cụm identity_db (4 bảng nằm sát nhau)
     USERS ||--o| ORGANIZER_PROFILES : "FK user_id"
-    USERS ||--o{ USERS : "FK created_by_organizer_id"
+    USERS ||--o| STAFF_PROFILES : "FK user_id"
+    USERS ||--o{ STAFF_PROFILES : "FK organizer_id"
     USERS ||--o{ EVENT_STAFF_ASSIGNMENTS : "FK staff_user_id"
 
     %% 2. Cụm event_db (6 bảng nằm sát nhau)
@@ -326,10 +335,12 @@ Sơ đồ dưới đây đặt **7 Databases trong 7 khối dịch vụ FastAPI*
 ```mermaid
 flowchart TB
     subgraph S1["1️⃣ Identity Service (FastAPI :8001) — DB: identity_db"]
-        T_USERS[("users\n(id PK, email, role, created_by_organizer_id)")]
+        T_USERS[("users\n(id PK, email, role, status)")]
         T_ORG[("organizer_profiles\n(user_id PK/FK, tax_code, approval_status)")]
+        T_STAFF_P[("staff_profiles\n(user_id PK/FK, organizer_id FK, username UK)")]
         T_STAFF[("event_staff_assignments\n(id PK, event_id, staff_user_id FK, permissions)")]
         T_USERS -->|FK user_id| T_ORG
+        T_USERS -->|FK user_id / organizer_id| T_STAFF_P
         T_USERS -->|FK staff_user_id| T_STAFF
     end
 
@@ -418,6 +429,7 @@ flowchart TB
 TableGroup "1_identity_db (FastAPI :8001)" {
   users
   organizer_profiles
+  staff_profiles
   event_staff_assignments
 }
 
@@ -432,7 +444,6 @@ Table users {
   google_id varchar(100) [unique]
   auth_provider varchar(20) [not null, default: 'LOCAL']
   avatar_url varchar(255)
-  created_by_organizer_id bigint [note: 'FK nội bộ: Organizer quản lý Staff này']
   created_at timestamp
   updated_at timestamp
 }
@@ -446,6 +457,14 @@ Table organizer_profiles {
   approval_status varchar(20) [not null, default: 'PENDING']
   approved_by_admin_id bigint
   approved_at timestamp
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table staff_profiles {
+  user_id bigint [pk, note: 'FK -> users.id (STAFF)']
+  organizer_id bigint [not null, note: 'FK -> users.id (ORGANIZER)']
+  username varchar(100) [not null, note: 'UK(organizer_id, username)']
   created_at timestamp
   updated_at timestamp
 }
@@ -535,8 +554,6 @@ Table ticket_types {
   description varchar(255)
   total_quantity int [not null]
   max_per_order int [not null, default: 4]
-  is_student_only boolean [not null, default: false]
-  student_email_domain varchar(100)
   sale_start_time datetime
   sale_end_time datetime
   created_at timestamp
@@ -708,19 +725,23 @@ Table notification_templates {
 }
 
 Table notifications {
-  id bigint [pk, increment]
-  recipient_user_id bigint [not null, note: 'Logical FK -> users.id']
+  id int [pk, increment]
+  dedupe_key varchar(120) [unique, note: 'Chống gửi trùng khi service khác gọi lặp']
+  recipient_user_id varchar(50) [note: 'Logical FK -> users.id']
   recipient_destination varchar(191) [not null]
-  channel varchar(20) [not null, default: 'EMAIL']
+  channel varchar(10) [not null, default: 'EMAIL']
   template_code varchar(50) [not null]
   rendered_subject varchar(255) [not null]
   rendered_content longtext [not null]
-  event_reference_id bigint [note: 'Logical FK -> events.id']
-  status varchar(20) [not null, default: 'PENDING']
-  retry_count tinyint [not null, default: 0]
+  attachment_name varchar(120) [note: 'Tên file đính kèm (VD: event_1.ics)']
+  attachment_content longtext [note: 'Nội dung file lịch .ics cho nhắc lịch 24h']
+  event_reference_id varchar(50) [note: 'Logical FK -> events.id']
+  status varchar(15) [not null, default: 'PENDING']
+  retry_count int [not null, default: 0]
+  next_retry_at datetime
   error_log text
   sent_at datetime
-  created_at timestamp
+  created_at datetime
 }
 
 // ==================== 7. REPORTING_DB (FastAPI :8007) ====================
@@ -770,7 +791,8 @@ Table settlement_reports {
 // A. KHÓA NGOẠI VẬT LÝ NỘI BỘ (INTRA-SERVICE PHYSICAL FKs)
 // ============================================================================
 Ref: organizer_profiles.user_id - users.id
-Ref: users.created_by_organizer_id > users.id
+Ref: staff_profiles.user_id - users.id
+Ref: staff_profiles.organizer_id > users.id
 Ref: event_staff_assignments.staff_user_id > users.id
 
 Ref: events.category_id > event_categories.id
@@ -840,7 +862,6 @@ package "1. identity_db (FastAPI :8001)" #EFF6FF {
     * role : ENUM(CUSTOMER,ORGANIZER,STAFF,ADMIN)
     * status : ENUM(ACTIVE,INACTIVE,PENDING_APPROVAL)
     google_id : VARCHAR(100) <<UK>>
-    created_by_organizer_id : BIGINT <<FK>>
   }
 
   entity "organizer_profiles" as org_profiles {
@@ -851,6 +872,14 @@ package "1. identity_db (FastAPI :8001)" #EFF6FF {
     * contact_phone : VARCHAR(20)
     business_license_url : VARCHAR(255)
     * approval_status : ENUM(PENDING,APPROVED,REJECTED)
+  }
+
+  entity "staff_profiles" as staff_profiles {
+    * **user_id** : BIGINT <<PK, FK>>
+    --
+    * organizer_id : BIGINT <<FK>>
+    * username : VARCHAR(100) <<UK>>
+    created_at : TIMESTAMP
   }
 
   entity "event_staff_assignments" as staff_assign {
@@ -912,8 +941,6 @@ package "2. event_db (FastAPI :8002)" #F0FDF4 {
     * name : VARCHAR(100)
     * total_quantity : INT
     * max_per_order : INT
-    * is_student_only : BOOLEAN
-    student_email_domain : VARCHAR(100)
     sale_start_time : DATETIME
     sale_end_time : DATETIME
   }
@@ -1094,7 +1121,8 @@ package "7. reporting_db (FastAPI :8007)" #F0FDFA {
 
 ' === 1. KHÓA NGOẠI VẬT LÝ NỘI BỘ (SOLID LINES) ===
 users ||--o| org_profiles
-users ||--o{ users : "created_by_organizer_id"
+users ||--o| staff_profiles
+users ||--o{ staff_profiles : "organizer_id"
 users ||--o{ staff_assign
 
 categories ||--o{ events

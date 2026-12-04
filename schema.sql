@@ -14,6 +14,7 @@ CREATE DATABASE IF NOT EXISTS `identity_db` CHARACTER SET utf8mb4 COLLATE utf8mb
 USE `identity_db`;
 
 DROP TABLE IF EXISTS `event_staff_assignments`;
+DROP TABLE IF EXISTS `staff_profiles`;
 DROP TABLE IF EXISTS `organizer_profiles`;
 DROP TABLE IF EXISTS `users`;
 
@@ -29,14 +30,12 @@ CREATE TABLE `users` (
     `google_id` VARCHAR(100) DEFAULT NULL,
     `auth_provider` VARCHAR(20) NOT NULL DEFAULT 'LOCAL',
     `avatar_url` VARCHAR(255) DEFAULT NULL,
-    `created_by_organizer_id` BIGINT UNSIGNED DEFAULT NULL COMMENT 'Organizer quản lý nhân viên này (nếu role=STAFF)',
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_users_email` (`email`),
     UNIQUE KEY `uk_users_google_id` (`google_id`),
-    KEY `idx_users_role_status` (`role`, `status`),
-    KEY `idx_users_organizer` (`created_by_organizer_id`)
+    KEY `idx_users_role_status` (`role`, `status`)
 ) ENGINE=InnoDB;
 
 -- Hồ sơ ban tổ chức (cần Admin phê duyệt)
@@ -53,6 +52,20 @@ CREATE TABLE `organizer_profiles` (
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`user_id`),
     CONSTRAINT `fk_organizer_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Hồ sơ nhân viên thuộc Ban tổ chức (tách riêng khỏi bảng users)
+CREATE TABLE `staff_profiles` (
+    `user_id` BIGINT UNSIGNED NOT NULL,
+    `organizer_id` BIGINT UNSIGNED NOT NULL COMMENT 'Ban tổ chức quản lý nhân viên này',
+    `username` VARCHAR(100) NOT NULL COMMENT 'Tên đăng nhập nhân viên trong phạm vi Ban tổ chức',
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`user_id`),
+    UNIQUE KEY `uk_staff_org_username` (`organizer_id`, `username`),
+    KEY `idx_staff_organizer` (`organizer_id`),
+    CONSTRAINT `fk_staff_profile_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_staff_profile_organizer` FOREIGN KEY (`organizer_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- Phân công nhân viên cho từng sự kiện và quyền hạn
@@ -76,20 +89,24 @@ CREATE TABLE `event_staff_assignments` (
 -- Mật khẩu mặc định cho tất cả các tài khoản mẫu: 123456
 -- Chuỗi hash chuẩn bcrypt: $2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy
 -- ==============================================================================
-INSERT INTO `users` (`id`, `email`, `password_hash`, `full_name`, `phone`, `role`, `status`, `auth_provider`, `created_by_organizer_id`) VALUES
-(1, 'admin', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Quản Trị Viên Hệ Thống', '0999999999', 'ADMIN', 'ACTIVE', 'LOCAL', NULL),
-(2, 'admin@platform.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Platform Administrator', '0999999999', 'ADMIN', 'ACTIVE', 'LOCAL', NULL),
-(3, 'customer1@gmail.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Nguyễn Văn An', '0901111222', 'CUSTOMER', 'ACTIVE', 'LOCAL', NULL),
-(4, 'customer2@gmail.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Trần Thị Bích', '0902222333', 'CUSTOMER', 'ACTIVE', 'LOCAL', NULL),
-(5, 'customer3@tdtu.edu.vn', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Lê Hoàng Nam (Sinh viên TDTU)', '0903333444', 'CUSTOMER', 'ACTIVE', 'LOCAL', NULL),
-(6, 'organizer@gmail.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Công ty Sự Kiện TDTU', '0918888999', 'ORGANIZER', 'ACTIVE', 'LOCAL', NULL),
-(7, 'staff@gmail.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Phạm Minh Quân', '0987654321', 'STAFF', 'ACTIVE', 'LOCAL', 6),
-(8, 'staff1@gmail.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Nguyễn Văn Soát Vé 1', '0981112233', 'STAFF', 'ACTIVE', 'LOCAL', 6),
-(9, 'pending_org@gmail.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Công ty Tổ chức Giải trí Trẻ', '0912345678', 'CUSTOMER', 'PENDING_APPROVAL', 'LOCAL', NULL);
+INSERT INTO `users` (`id`, `email`, `password_hash`, `full_name`, `phone`, `role`, `status`, `auth_provider`) VALUES
+(1, 'admin', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Quản Trị Viên Hệ Thống', '0999999999', 'ADMIN', 'ACTIVE', 'LOCAL'),
+(2, 'admin@platform.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Platform Administrator', '0999999999', 'ADMIN', 'ACTIVE', 'LOCAL'),
+(3, 'customer1@gmail.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Nguyễn Văn An', '0901111222', 'CUSTOMER', 'ACTIVE', 'LOCAL'),
+(4, 'customer2@gmail.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Trần Thị Bích', '0902222333', 'CUSTOMER', 'ACTIVE', 'LOCAL'),
+(5, 'customer3@tdtu.edu.vn', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Lê Hoàng Nam (Sinh viên TDTU)', '0903333444', 'CUSTOMER', 'ACTIVE', 'LOCAL'),
+(6, 'organizer@gmail.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Công ty Sự Kiện TDTU', '0918888999', 'ORGANIZER', 'ACTIVE', 'LOCAL'),
+(7, 'staff@gmail.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Phạm Minh Quân', '0987654321', 'STAFF', 'ACTIVE', 'LOCAL'),
+(8, 'staff1@gmail.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Nguyễn Văn Soát Vé 1', '0981112233', 'STAFF', 'ACTIVE', 'LOCAL'),
+(9, 'pending_org@gmail.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Công ty Tổ chức Giải trí Trẻ', '0912345678', 'CUSTOMER', 'PENDING_APPROVAL', 'LOCAL');
 
 INSERT INTO `organizer_profiles` (`user_id`, `organization_name`, `tax_code`, `contact_phone`, `business_license_url`, `approval_status`, `approved_by_admin_id`, `approved_at`) VALUES
 (6, 'Công ty TNHH Tổ Chức Sự Kiện TDTU', '0312345678', '0918888999', 'https://example.com/giay-phep-tdtu.pdf', 'APPROVED', 1, NOW()),
 (9, 'Công ty Cổ phần Giải trí Trẻ Việt Nam', '0398765432', '0912345678', 'https://example.com/giay-phep-tre.pdf', 'PENDING', NULL, NULL);
+
+INSERT INTO `staff_profiles` (`user_id`, `organizer_id`, `username`) VALUES
+(7, 6, 'staff@gmail.com'),
+(8, 6, 'staff1@gmail.com');
 
 INSERT INTO `event_staff_assignments` (`id`, `event_id`, `event_title`, `staff_user_id`, `assigned_by_organizer_id`, `staff_role_title`, `permissions`, `is_active`) VALUES
 (1, 1, 'TDTU Music Festival 2027', 7, 6, 'Nhân viên Soát vé Cổng A', '["CHECKIN", "VIEW_ATTENDEES"]', 1),
@@ -193,8 +210,6 @@ CREATE TABLE `ticket_types` (
     `description` VARCHAR(255) DEFAULT NULL,
     `total_quantity` INT UNSIGNED NOT NULL,
     `max_per_order` INT UNSIGNED NOT NULL DEFAULT 4 COMMENT 'Chống đầu cơ',
-    `is_student_only` BOOLEAN NOT NULL DEFAULT FALSE,
-    `student_email_domain` VARCHAR(100) DEFAULT NULL,
     `sale_start_time` DATETIME DEFAULT NULL COMMENT 'Thời điểm bắt đầu bán vé',
     `sale_end_time` DATETIME DEFAULT NULL COMMENT 'Thời điểm kết thúc bán vé (mặc định trước thời gian diễn ra sự kiện)',
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -266,13 +281,13 @@ INSERT INTO `seats` (`zone_id`, `row_index`, `col_index`, `row_code`, `seat_numb
 (3, 2, 5, 'C', 6, 'C06', 0, 'STANDARD'), (3, 2, 6, 'C', 7, 'C07', 0, 'STANDARD'), (3, 2, 7, 'C', 8, 'C08', 0, 'STANDARD'), (3, 2, 8, 'C', 9, 'C09', 0, 'STANDARD'), (3, 2, 9, 'C', 10, 'C10', 0, 'STANDARD');
 
 -- Các hạng vé (Sự kiện 1: Khán đài A có 16 ghế VIP + 14 ghế Thường; Khu Fanzone đứng có 300 vé Thường + 200 vé SV)
-INSERT INTO `ticket_types` (`id`, `event_id`, `zone_id`, `name`, `description`, `total_quantity`, `max_per_order`, `is_student_only`, `student_email_domain`) VALUES
-(1, 1, 1, 'Vé VIP', 'Ghế ngồi hàng A-B tầm nhìn trực diện sân khấu', 16, 4, 0, NULL),
-(2, 1, 1, 'Vé Ghế Thường', 'Ghế ngồi tiêu chuẩn hàng C-D Khán đài A', 14, 4, 0, NULL),
-(3, 1, 2, 'Vé Đứng Fanzone', 'Vé khu vực đứng tự do quanh sân khấu', 300, 4, 0, NULL),
-(4, 1, 2, 'Vé Đứng Sinh Viên', 'Chỉ dành cho tài khoản email trường học @tdtu.edu.vn', 200, 4, 1, '@tdtu.edu.vn'),
-(5, 2, 3, 'Vé Tham dự Tiêu chuẩn', 'Bao gồm tài liệu hội thảo và teabreak', 20, 4, 0, NULL),
-(6, 2, 3, 'Vé Sinh viên TDTU', 'Ưu đãi dành riêng cho sinh viên có email @tdtu.edu.vn', 10, 2, 1, '@tdtu.edu.vn');
+INSERT INTO `ticket_types` (`id`, `event_id`, `zone_id`, `name`, `description`, `total_quantity`, `max_per_order`) VALUES
+(1, 1, 1, 'Vé VIP', 'Ghế ngồi hàng A-B tầm nhìn trực diện sân khấu', 16, 4),
+(2, 1, 1, 'Vé Ghế Thường', 'Ghế ngồi tiêu chuẩn hàng C-D Khán đài A', 14, 4),
+(3, 1, 2, 'Vé Đứng Fanzone', 'Vé khu vực đứng tự do quanh sân khấu', 300, 4),
+(4, 1, 2, 'Vé Đứng Sinh Viên', 'Vé ưu đãi dành cho sinh viên', 200, 4),
+(5, 2, 3, 'Vé Tham dự Tiêu chuẩn', 'Bao gồm tài liệu hội thảo và teabreak', 20, 4),
+(6, 2, 3, 'Vé Sinh viên TDTU', 'Vé ưu đãi dành cho sinh viên', 10, 2);
 
 -- Bảng giá vé động Early Bird & Regular
 INSERT INTO `ticket_pricing_rules` (`ticket_type_id`, `rule_name`, `price`, `start_time`, `end_time`) VALUES
@@ -366,7 +381,13 @@ INSERT INTO `payments` (`id`, `payment_code`, `booking_id`, `customer_id`, `amou
 (3, 'PAY-20270503-7721', 103, 4, 450000.00, 'VND', 'VNPAY_SANDBOX', 'SUCCESS', '14592033', 'seed-idem-key-pay-103', DATE_SUB(NOW(), INTERVAL 1 DAY)),
 (4, 'PAY-20270504-1189', 104, 3, 300000.00, 'VND', 'VNPAY_SANDBOX', 'CANCELLED', '14592034', 'seed-idem-key-pay-104', DATE_SUB(NOW(), INTERVAL 3 DAY)),
 (5, 'PAY-20270505-5542', 105, 5, 50000.00, 'VND', 'VNPAY_SANDBOX', 'SUCCESS', '14592035', 'seed-idem-key-pay-105', DATE_SUB(NOW(), INTERVAL 12 HOUR)),
-(6, 'PAY-20270506-9910', 106, 4, 300000.00, 'VND', 'VNPAY_SANDBOX', 'EXPIRED', NULL, 'seed-idem-key-pay-106', NULL);
+(6, 'PAY-20270506-9910', 106, 4, 300000.00, 'VND', 'VNPAY_SANDBOX', 'EXPIRED', NULL, 'seed-idem-key-pay-106', NULL),
+(7, 'PAY-20270428-3107', 107, 5, 360000.00, 'VND', 'VNPAY_SANDBOX', 'SUCCESS', '14592037', 'seed-idem-key-pay-107', DATE_SUB(NOW(), INTERVAL 5 DAY)),
+(8, 'PAY-20270429-3108', 108, 4, 750000.00, 'VND', 'VNPAY_SANDBOX', 'SUCCESS', '14592038', 'seed-idem-key-pay-108', DATE_SUB(NOW(), INTERVAL 4 DAY)),
+(9, 'PAY-20270430-3109', 109, 3, 800000.00, 'VND', 'VNPAY_SANDBOX', 'SUCCESS', '14592039', 'seed-idem-key-pay-109', DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(10, 'PAY-20270506-3110', 110, 5, 540000.00, 'VND', 'VNPAY_SANDBOX', 'SUCCESS', '14592040', 'seed-idem-key-pay-110', NOW()),
+(11, 'PAY-20270430-3111', 111, 3, 300000.00, 'VND', 'VNPAY_SANDBOX', 'SUCCESS', '14592041', 'seed-idem-key-pay-111', DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(12, 'PAY-20270503-3112', 112, 4, 200000.00, 'VND', 'VNPAY_SANDBOX', 'SUCCESS', '14592042', 'seed-idem-key-pay-112', DATE_SUB(NOW(), INTERVAL 1 DAY));
 
 INSERT INTO `payment_refunds` (`id`, `payment_id`, `booking_id`, `refund_amount`, `reason`, `status`, `gateway_refund_id`, `processed_at`) VALUES
 (1, 4, 104, 300000.00, 'Khách hàng yêu cầu hủy vé ghế C02 theo chính sách sự kiện.', 'SUCCESS', 'VNP-REF-20270504-9901', DATE_SUB(NOW(), INTERVAL 3 DAY));
@@ -449,7 +470,13 @@ INSERT INTO `bookings` (`id`, `user_id`, `event_id`, `status`, `total_amount`, `
 (103, '4', '1', 'CONFIRMED', 450000.00, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY) + INTERVAL 10 MINUTE),
 (104, '3', '1', 'CANCELLED', 300000.00, DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY) + INTERVAL 10 MINUTE),
 (105, '5', '2', 'CONFIRMED', 50000.00, DATE_SUB(NOW(), INTERVAL 12 HOUR), DATE_SUB(NOW(), INTERVAL 12 HOUR) + INTERVAL 10 MINUTE),
-(106, '4', '1', 'EXPIRED', 300000.00, DATE_SUB(NOW(), INTERVAL 1 HOUR), DATE_SUB(NOW(), INTERVAL 50 MINUTE));
+(106, '4', '1', 'EXPIRED', 300000.00, DATE_SUB(NOW(), INTERVAL 1 HOUR), DATE_SUB(NOW(), INTERVAL 50 MINUTE)),
+(107, '5', '1', 'CONFIRMED', 360000.00, DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY) + INTERVAL 10 MINUTE),
+(108, '4', '1', 'CONFIRMED', 750000.00, DATE_SUB(NOW(), INTERVAL 4 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY) + INTERVAL 10 MINUTE),
+(109, '3', '1', 'CONFIRMED', 800000.00, DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY) + INTERVAL 10 MINUTE),
+(110, '5', '1', 'CONFIRMED', 540000.00, NOW(), DATE_ADD(NOW(), INTERVAL 10 MINUTE)),
+(111, '3', '2', 'CONFIRMED', 300000.00, DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY) + INTERVAL 10 MINUTE),
+(112, '4', '2', 'CONFIRMED', 200000.00, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY) + INTERVAL 10 MINUTE);
 
 INSERT INTO `booking_items` (`id`, `booking_id`, `ticket_type_id`, `seat_id`, `quantity`, `unit_price`) VALUES
 (1, 101, '1', 'A01', 1, 450000.00),
@@ -458,7 +485,17 @@ INSERT INTO `booking_items` (`id`, `booking_id`, `ticket_type_id`, `seat_id`, `q
 (4, 103, '1', 'B01', 1, 450000.00),
 (5, 104, '2', 'C02', 1, 300000.00),
 (6, 105, '6', 'A01', 1, 50000.00),
-(7, 106, '2', 'C03', 1, 300000.00);
+(7, 106, '2', 'C03', 1, 300000.00),
+(8, 107, '4', NULL, 3, 120000.00),
+(9, 108, '1', 'A02', 1, 450000.00),
+(10, 108, '2', 'C04', 1, 300000.00),
+(11, 109, '3', NULL, 4, 200000.00),
+(12, 110, '2', 'C05', 1, 300000.00),
+(13, 110, '4', NULL, 2, 120000.00),
+(14, 111, '5', 'B01', 1, 150000.00),
+(15, 111, '5', 'B02', 1, 150000.00),
+(16, 112, '6', 'A02', 1, 50000.00),
+(17, 112, '5', 'B03', 1, 150000.00);
 
 INSERT INTO `seat_reservations` (`id`, `event_id`, `seat_id`, `booking_id`, `status`) VALUES
 (1, '1', 'A01', 101, 'SOLD'),
@@ -466,15 +503,22 @@ INSERT INTO `seat_reservations` (`id`, `event_id`, `seat_id`, `booking_id`, `sta
 (3, '1', 'B01', 103, 'SOLD'),
 (4, '1', 'C02', 104, 'RELEASED'),
 (5, '2', 'A01', 105, 'SOLD'),
-(6, '1', 'C03', 106, 'RELEASED');
+(6, '1', 'C03', 106, 'RELEASED'),
+(7, '1', 'A02', 108, 'SOLD'),
+(8, '1', 'C04', 108, 'SOLD'),
+(9, '1', 'C05', 110, 'SOLD'),
+(10, '2', 'B01', 111, 'SOLD'),
+(11, '2', 'B02', 111, 'SOLD'),
+(12, '2', 'A02', 112, 'SOLD'),
+(13, '2', 'B03', 112, 'SOLD');
 
 INSERT INTO `ticket_inventory` (`id`, `event_id`, `ticket_type_id`, `total_quantity`, `held_quantity`, `sold_quantity`) VALUES
-(1, '1', '1', 16, 0, 2), -- Ghế A01, B01 đã bán
-(2, '1', '2', 14, 1, 0), -- Ghế C01 đang giữ chỗ 10p
-(3, '1', '3', 300, 0, 1), -- 1 vé Fanzone đứng đã bán
-(4, '1', '4', 200, 0, 0),
-(5, '2', '5', 20, 0, 0),
-(6, '2', '6', 10, 0, 1); -- 1 vé SV Hội thảo đã bán
+(1, '1', '1', 16, 0, 3), -- Ghế A01, A02, B01 đã bán
+(2, '1', '2', 14, 1, 2), -- Ghế C01 đang giữ chỗ 10p; C04, C05 đã bán
+(3, '1', '3', 300, 0, 5), -- 5 vé Fanzone đứng đã bán
+(4, '1', '4', 200, 0, 5), -- 5 vé Đứng Sinh viên đã bán
+(5, '2', '5', 20, 0, 3), -- 3 vé Tiêu chuẩn Hội thảo đã bán
+(6, '2', '6', 10, 0, 2); -- 2 vé SV Hội thảo đã bán
 
 
 -- ==============================================================================
@@ -539,7 +583,23 @@ INSERT INTO `tickets` (`id`, `ticket_code`, `booking_id`, `ticket_index`, `event
 (2, 'TK-2027-AN-FAN01', 101, 2, '1', '3', NULL, '3', 'Nguyễn Văn An', 'CHECKED_IN', 1, DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 1 HOUR), '7'),
 (3, 'TK-2027-BICH-VIP02', 103, 1, '1', '1', 'B01', '4', 'Trần Thị Bích', 'ISSUED', 2, DATE_SUB(NOW(), INTERVAL 1 DAY), NULL, NULL),
 (4, 'TK-2027-AN-CANCEL', 104, 1, '1', '2', 'C02', '3', 'Nguyễn Văn An', 'CANCELLED', 1, DATE_SUB(NOW(), INTERVAL 3 DAY), NULL, NULL),
-(5, 'TK-2027-NAM-STU01', 105, 1, '2', '6', 'A01', '5', 'Lê Hoàng Nam (Sinh viên TDTU)', 'ISSUED', 1, DATE_SUB(NOW(), INTERVAL 12 HOUR), NULL, NULL);
+(5, 'TK-2027-NAM-STU01', 105, 1, '2', '6', 'A01', '5', 'Lê Hoàng Nam (Sinh viên TDTU)', 'CHECKED_IN', 1, DATE_SUB(NOW(), INTERVAL 12 HOUR), DATE_SUB(NOW(), INTERVAL 2 HOUR), '8'),
+(6, 'TK-2027-NAM-STU02', 107, 1, '1', '4', NULL, '5', 'Lê Hoàng Nam (Sinh viên TDTU)', 'CHECKED_IN', 1, DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 3 HOUR), '7'),
+(7, 'TK-2027-NAM-STU03', 107, 2, '1', '4', NULL, '5', 'Lê Hoàng Nam (Sinh viên TDTU)', 'ISSUED', 1, DATE_SUB(NOW(), INTERVAL 5 DAY), NULL, NULL),
+(8, 'TK-2027-NAM-STU04', 107, 3, '1', '4', NULL, '5', 'Lê Hoàng Nam (Sinh viên TDTU)', 'ISSUED', 1, DATE_SUB(NOW(), INTERVAL 5 DAY), NULL, NULL),
+(9, 'TK-2027-BICH-VIP03', 108, 1, '1', '1', 'A02', '4', 'Trần Thị Bích', 'CHECKED_IN', 1, DATE_SUB(NOW(), INTERVAL 4 DAY), DATE_SUB(NOW(), INTERVAL 2 HOUR), '7'),
+(10, 'TK-2027-BICH-STD01', 108, 2, '1', '2', 'C04', '4', 'Trần Thị Bích', 'ISSUED', 1, DATE_SUB(NOW(), INTERVAL 4 DAY), NULL, NULL),
+(11, 'TK-2027-AN-FAN02', 109, 1, '1', '3', NULL, '3', 'Nguyễn Văn An', 'CHECKED_IN', 1, DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_SUB(NOW(), INTERVAL 90 MINUTE), '8'),
+(12, 'TK-2027-AN-FAN03', 109, 2, '1', '3', NULL, '3', 'Nguyễn Văn An', 'ISSUED', 1, DATE_SUB(NOW(), INTERVAL 3 DAY), NULL, NULL),
+(13, 'TK-2027-AN-FAN04', 109, 3, '1', '3', NULL, '3', 'Nguyễn Văn An', 'ISSUED', 1, DATE_SUB(NOW(), INTERVAL 3 DAY), NULL, NULL),
+(14, 'TK-2027-AN-FAN05', 109, 4, '1', '3', NULL, '3', 'Nguyễn Văn An', 'ISSUED', 1, DATE_SUB(NOW(), INTERVAL 3 DAY), NULL, NULL),
+(15, 'TK-2027-NAM-STD02', 110, 1, '1', '2', 'C05', '5', 'Lê Hoàng Nam (Sinh viên TDTU)', 'ISSUED', 1, NOW(), NULL, NULL),
+(16, 'TK-2027-NAM-STU05', 110, 2, '1', '4', NULL, '5', 'Lê Hoàng Nam (Sinh viên TDTU)', 'ISSUED', 1, NOW(), NULL, NULL),
+(17, 'TK-2027-NAM-STU06', 110, 3, '1', '4', NULL, '5', 'Lê Hoàng Nam (Sinh viên TDTU)', 'ISSUED', 1, NOW(), NULL, NULL),
+(18, 'TK-2027-AN-AI01', 111, 1, '2', '5', 'B01', '3', 'Nguyễn Văn An', 'CHECKED_IN', 1, DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_SUB(NOW(), INTERVAL 40 MINUTE), '8'),
+(19, 'TK-2027-AN-AI02', 111, 2, '2', '5', 'B02', '3', 'Nguyễn Văn An', 'ISSUED', 1, DATE_SUB(NOW(), INTERVAL 3 DAY), NULL, NULL),
+(20, 'TK-2027-BICH-AI01', 112, 1, '2', '6', 'A02', '4', 'Trần Thị Bích', 'ISSUED', 1, DATE_SUB(NOW(), INTERVAL 1 DAY), NULL, NULL),
+(21, 'TK-2027-BICH-AI02', 112, 2, '2', '5', 'B03', '4', 'Trần Thị Bích', 'ISSUED', 1, DATE_SUB(NOW(), INTERVAL 1 DAY), NULL, NULL);
 
 INSERT INTO `ticket_transfers` (`id`, `ticket_id`, `from_user_id`, `to_user_id`, `to_owner_name`, `transferred_at`) VALUES
 (1, 3, '5', '4', 'Trần Thị Bích', DATE_SUB(NOW(), INTERVAL 4 HOUR));
@@ -547,7 +607,12 @@ INSERT INTO `ticket_transfers` (`id`, `ticket_id`, `from_user_id`, `to_user_id`,
 INSERT INTO `checkin_logs` (`id`, `ticket_id`, `ticket_code`, `event_id`, `staff_id`, `result`, `scanned_at`) VALUES
 (1, 2, 'TK-2027-AN-FAN01', '1', '7', 'SUCCESS', DATE_SUB(NOW(), INTERVAL 1 HOUR)),
 (2, 2, 'TK-2027-AN-FAN01', '1', '8', 'ALREADY_CHECKED_IN', DATE_SUB(NOW(), INTERVAL 50 MINUTE)),
-(3, 4, 'TK-2027-AN-CANCEL', '1', '7', 'CANCELLED', DATE_SUB(NOW(), INTERVAL 30 MINUTE));
+(3, 4, 'TK-2027-AN-CANCEL', '1', '7', 'CANCELLED', DATE_SUB(NOW(), INTERVAL 30 MINUTE)),
+(4, 6, 'TK-2027-NAM-STU02', '1', '7', 'SUCCESS', DATE_SUB(NOW(), INTERVAL 3 HOUR)),
+(5, 9, 'TK-2027-BICH-VIP03', '1', '7', 'SUCCESS', DATE_SUB(NOW(), INTERVAL 2 HOUR)),
+(6, 11, 'TK-2027-AN-FAN02', '1', '8', 'SUCCESS', DATE_SUB(NOW(), INTERVAL 90 MINUTE)),
+(7, 5, 'TK-2027-NAM-STU01', '2', '8', 'SUCCESS', DATE_SUB(NOW(), INTERVAL 2 HOUR)),
+(8, 18, 'TK-2027-AN-AI01', '2', '8', 'SUCCESS', DATE_SUB(NOW(), INTERVAL 40 MINUTE));
 
 
 -- ==============================================================================
@@ -580,6 +645,8 @@ CREATE TABLE `notifications` (
     `template_code` VARCHAR(50) NOT NULL,
     `rendered_subject` VARCHAR(255) NOT NULL,
     `rendered_content` LONGTEXT NOT NULL,
+    `attachment_name` VARCHAR(120) DEFAULT NULL,
+    `attachment_content` LONGTEXT DEFAULT NULL,
     `event_reference_id` VARCHAR(50) DEFAULT NULL,
     `status` VARCHAR(15) NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING, PROCESSING, SENT, FAILED',
     `retry_count` INT NOT NULL DEFAULT 0,
@@ -600,7 +667,8 @@ INSERT INTO `notification_templates` (`id`, `template_code`, `channel`, `subject
 (3, 'TICKET_ISSUED', 'EMAIL', '[{{ app_name }}] Vé điện tử của bạn cho {{ event_title }}', '<p>Xin chào <b>{{ user_name }}</b>, vé điện tử QR cho <b>{{ event_title }}</b> đã được phát hành.</p>'),
 (4, 'EVENT_TIME_CHANGED', 'EMAIL', '[{{ app_name }}] {{ event_title }} đổi lịch diễn', '<p>Xin chào <b>{{ user_name }}</b>, sự kiện <b>{{ event_title }}</b> đã đổi lịch từ {{ old_start }} sang {{ new_start }}.</p>'),
 (5, 'EVENT_CANCELLED', 'EMAIL', '[{{ app_name }}] {{ event_title }} đã bị hủy', '<p>Xin chào <b>{{ user_name }}</b>, sự kiện <b>{{ event_title }}</b> đã bị hủy. Lý do: {{ reason }}.</p>'),
-(6, 'PAYMENT_REFUNDED', 'EMAIL', '[{{ app_name }}] Hoàn tiền đơn #{{ booking_id }}', '<p>Xin chào <b>{{ user_name }}</b>, đơn #{{ booking_id }} đã được hoàn tiền {{ refund_amount | vnd }}. Lý do: {{ reason }}.</p>');
+(6, 'PAYMENT_REFUNDED', 'EMAIL', '[{{ app_name }}] Hoàn tiền đơn #{{ booking_id }}', '<p>Xin chào <b>{{ user_name }}</b>, đơn #{{ booking_id }} đã được hoàn tiền {{ refund_amount | vnd }}. Lý do: {{ reason }}.</p>'),
+(7, 'EVENT_REMINDER_24H', 'EMAIL', '[{{ app_name }}] Nhắc lịch: {{ event_title }} sắp diễn ra sau 24 giờ!', '<p>Xin chào <b>{{ user_name }}</b>, sự kiện <b>{{ event_title }}</b> sẽ diễn ra lúc {{ start_time }} tại {{ venue_name }} (kèm file lịch .ics).</p>');
 
 INSERT INTO `notifications` (`id`, `dedupe_key`, `recipient_user_id`, `recipient_destination`, `channel`, `template_code`, `rendered_subject`, `rendered_content`, `event_reference_id`, `status`, `retry_count`, `sent_at`, `created_at`) VALUES
 (1, 'BOOKING_HELD:101', '3', 'customer1@gmail.com', 'EMAIL', 'BOOKING_HELD', '[EventHub] Đơn #101 đang giữ chỗ, thanh toán trước 14:30', '<p>Xin chào <b>Nguyễn Văn An</b>, bạn đã giữ chỗ thành công cho <b>TDTU Music Festival 2027</b> (Ghế A01, Vé Đứng Fanzone x1 - 650.000 đ).</p>', '101', 'SENT', 0, DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY)),
@@ -667,17 +735,23 @@ CREATE TABLE `settlement_reports` (
 
 -- Dữ liệu mẫu (Seed Data) cho Reporting Service (Tổng hợp doanh thu, thống kê theo ngày & đối soát 5%)
 INSERT INTO `event_sales_summaries` (`event_id`, `organizer_id`, `total_seats_capacity`, `total_tickets_reserved`, `total_tickets_sold`, `total_tickets_checked_in`, `gross_revenue`, `total_refunded_amount`, `net_revenue`, `last_event_time`) VALUES
-('1', '6', 530, 1, 3, 1, 1100000.00, 300000.00, 800000.00, NOW()),
-('2', '6', 30, 0, 1, 0, 50000.00, 0.00, 50000.00, NOW()),
+('1', '6', 530, 1, 15, 4, 3550000.00, 300000.00, 3250000.00, NOW()),
+('2', '6', 30, 0, 5, 2, 550000.00, 0.00, 550000.00, NOW()),
 ('4', '6', 200, 0, 150, 142, 30000000.00, 0.00, 30000000.00, DATE_SUB(NOW(), INTERVAL 10 DAY));
 
 INSERT INTO `daily_sales_stats` (`id`, `event_id`, `stat_date`, `tickets_sold_count`, `daily_revenue`) VALUES
-(1, '1', DATE_SUB(CURDATE(), INTERVAL 2 DAY), 2, 650000.00),
-(2, '1', DATE_SUB(CURDATE(), INTERVAL 1 DAY), 1, 450000.00),
-(3, '2', CURDATE(), 1, 50000.00),
-(4, '4', DATE_SUB(CURDATE(), INTERVAL 12 DAY), 150, 30000000.00);
+(1, '1', DATE_SUB(CURDATE(), INTERVAL 5 DAY), 3, 360000.00),
+(2, '1', DATE_SUB(CURDATE(), INTERVAL 4 DAY), 2, 750000.00),
+(3, '1', DATE_SUB(CURDATE(), INTERVAL 3 DAY), 4, 800000.00),
+(4, '1', DATE_SUB(CURDATE(), INTERVAL 2 DAY), 2, 650000.00),
+(5, '1', DATE_SUB(CURDATE(), INTERVAL 1 DAY), 1, 450000.00),
+(6, '1', CURDATE(), 3, 540000.00),
+(7, '2', DATE_SUB(CURDATE(), INTERVAL 3 DAY), 2, 300000.00),
+(8, '2', DATE_SUB(CURDATE(), INTERVAL 1 DAY), 2, 200000.00),
+(9, '2', CURDATE(), 1, 50000.00),
+(10, '4', DATE_SUB(CURDATE(), INTERVAL 12 DAY), 150, 30000000.00);
 
 INSERT INTO `settlement_reports` (`id`, `settlement_code`, `event_id`, `organizer_id`, `gross_sales`, `platform_fee_percent`, `platform_fee_amount`, `payout_amount`, `status`, `settled_at`, `created_at`) VALUES
-(1, 'STL-1-TDTU27', '1', '6', 800000.00, 5.00, 40000.00, 760000.00, 'PENDING', NULL, NOW()),
-(2, 'STL-2-AISUM27', '2', '6', 50000.00, 5.00, 2500.00, 47500.00, 'PENDING', NULL, NOW()),
+(1, 'STL-1-TDTU27', '1', '6', 3250000.00, 5.00, 162500.00, 3087500.00, 'PENDING', NULL, NOW()),
+(2, 'STL-2-AISUM27', '2', '6', 550000.00, 5.00, 27500.00, 522500.00, 'APPROVED', DATE_SUB(NOW(), INTERVAL 2 HOUR), DATE_SUB(NOW(), INTERVAL 1 DAY)),
 (3, 'STL-4-ACOUSTIC26', '4', '6', 30000000.00, 5.00, 1500000.00, 28500000.00, 'TRANSFERRED', DATE_SUB(NOW(), INTERVAL 8 DAY), DATE_SUB(NOW(), INTERVAL 9 DAY));

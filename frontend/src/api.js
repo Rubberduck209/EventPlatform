@@ -3,6 +3,7 @@ const EVENT_BASE_URL = 'http://localhost:8002/api/v1';
 const PAYMENT_BASE_URL = 'http://localhost:8004/api/v1';
 const BOOKING_BASE_URL = 'http://localhost:8003';
 const TICKET_BASE_URL = 'http://localhost:8005';
+const REPORTING_BASE_URL = 'http://localhost:8007/api/v1';
 
 export const MAX_SESSION_DURATION_MS = 2 * 60 * 60 * 1000; // Tối đa 2 tiếng (7.200.000 ms)
 
@@ -78,11 +79,13 @@ const requestEvent = (endpoint, options = {}) => requestUrl(EVENT_BASE_URL, endp
 const requestPayment = (endpoint, options = {}) => requestUrl(PAYMENT_BASE_URL, endpoint, options);
 const requestBooking = (endpoint, options = {}) => requestUrl(BOOKING_BASE_URL, endpoint, options);
 const requestTicket = (endpoint, options = {}) => requestUrl(TICKET_BASE_URL, endpoint, options);
+const requestReporting = (endpoint, options = {}) => requestUrl(REPORTING_BASE_URL, endpoint, options);
 
 export const api = {
   // Auth (Identity Service - Port 8001)
   register: (payload) => requestIdentity('/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
   login: (payload) => requestIdentity('/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
+  staffLogin: (payload) => requestIdentity('/auth/staff-login', { method: 'POST', body: JSON.stringify(payload) }),
   googleLogin: (id_token) => requestIdentity('/auth/google', { method: 'POST', body: JSON.stringify({ id_token }) }),
   getMe: () => requestIdentity('/auth/me'),
   refreshToken: () => requestIdentity('/auth/refresh', { method: 'POST' }),
@@ -208,5 +211,24 @@ export const api = {
   checkinTicket: (payload) => requestTicket('/tickets/check-in', {
     method: 'POST',
     body: JSON.stringify(payload)
+  }),
+
+  // Reporting Service (Port 8007 - Thống kê doanh thu, Người tham dự & Đối soát 5%)
+  getEventReportDashboard: (eventId) => requestReporting(`/reports/events/${eventId}/dashboard`),
+  searchEventAttendees: (eventId, q = '', status = '') => {
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (status) params.set('status', status);
+    const qs = params.toString();
+    return requestReporting(`/reports/events/${eventId}/attendees${qs ? `?${qs}` : ''}`);
+  },
+  getAdminReportOverview: () => requestReporting('/reports/admin/overview'),
+  createOrRefreshSettlement: (eventId) => requestReporting(`/reports/events/${eventId}/settlement`, {
+    method: 'POST'
+  }),
+  getSettlements: (params = '') => requestReporting(`/reports/settlements${params}`),
+  updateSettlementStatus: (settlementId, status) => requestReporting(`/reports/settlements/${settlementId}/status`, {
+    method: 'PUT',
+    body: JSON.stringify({ status })
   }),
 };

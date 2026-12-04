@@ -134,8 +134,6 @@ class TicketType(Base):
     description = Column(String(255), nullable=True)
     total_quantity = Column(Integer, nullable=False)
     max_per_order = Column(Integer, default=4, nullable=False)  # Chống đầu cơ: tối đa 4 vé/đơn
-    is_student_only = Column(Boolean, default=False, nullable=False)  # Ràng buộc email trường học
-    student_email_domain = Column(String(100), nullable=True)         # VD: @tdtu.edu.vn
     sale_start_time = Column(DateTime, nullable=True)                 # Thời điểm bắt đầu mở bán loại vé
     sale_end_time = Column(DateTime, nullable=True)                   # Thời điểm kết thúc bán loại vé (mặc định trước thời gian diễn ra sự kiện)
     created_at = Column(DateTime, server_default=func.now(), nullable=False)

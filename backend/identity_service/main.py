@@ -13,6 +13,7 @@ if sys.platform == "win32":
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 import os
+import re
 import secrets
 import time
 from typing import List, Optional
@@ -27,6 +28,7 @@ from model import (
     ApprovalStatus,
     EventStaffAssignment,
     OrganizerProfile,
+    StaffProfile,
     User,
     UserRole,
     UserStatus
@@ -39,6 +41,7 @@ from schemas import (
     StaffAssignRequest,
     StaffAssignmentResponse,
     StaffCreateRequest,
+    StaffLoginRequest,
     StaffUserResponse,
     StaffVerifyResponse,
     TokenResponse,
@@ -159,13 +162,17 @@ def seed_demo_accounts(db: Session):
             phone="0987654321",
             role=UserRole.STAFF,
             status=UserStatus.ACTIVE,
-            created_by_organizer_id=org_user.id,
             auth_provider="LOCAL"
         )
         db.add(staff_user)
         db.commit()
         db.refresh(staff_user)
 
+        db.add(StaffProfile(
+            user_id=staff_user.id,
+            organizer_id=org_user.id,
+            username=staff_email,
+        ))
         db.add(EventStaffAssignment(
             event_id=1,
             event_title="TDTU Music Festival 2027",
@@ -179,8 +186,12 @@ def seed_demo_accounts(db: Session):
     elif staff_user:
         if "(" in (staff_user.full_name or ""):
             staff_user.full_name = "Phạm Minh Quân"
-        if org_user and staff_user.created_by_organizer_id is None:
-            staff_user.created_by_organizer_id = org_user.id
+        if org_user and not db.query(StaffProfile).filter(StaffProfile.user_id == staff_user.id).first():
+            db.add(StaffProfile(
+                user_id=staff_user.id,
+                organizer_id=org_user.id,
+                username=display_staff_username(staff_user.email),
+            ))
         db.commit()
 
 
@@ -191,21 +202,50 @@ async def lifespan(app: FastAPI):
 
     with engine.connect() as conn:
         for ddl_sql in [
-            "ALTER TABLE users ADD COLUMN created_by_organizer_id BIGINT UNSIGNED NULL AFTER avatar_url",
             "ALTER TABLE users ADD COLUMN google_id VARCHAR(100) NULL AFTER status",
             "ALTER TABLE users ADD COLUMN auth_provider VARCHAR(20) NOT NULL DEFAULT 'LOCAL' AFTER google_id",
             "ALTER TABLE users ADD COLUMN avatar_url VARCHAR(255) NULL AFTER auth_provider",
             "ALTER TABLE event_staff_assignments ADD COLUMN event_title VARCHAR(255) NULL AFTER event_id",
             "ALTER TABLE event_staff_assignments ADD COLUMN staff_role_title VARCHAR(100) NOT NULL DEFAULT 'Nhân viên Soát vé' AFTER assigned_by_organizer_id",
-            "CREATE INDEX ix_user_role_organizer ON users (role, created_by_organizer_id)",
             "CREATE INDEX ix_event_organizer_active ON event_staff_assignments (assigned_by_organizer_id, event_id, is_active)",
-            "ALTER TABLE event_staff_assignments ADD CONSTRAINT uq_event_staff_user UNIQUE (event_id, staff_user_id)"
+            "ALTER TABLE event_staff_assignments ADD CONSTRAINT uq_event_staff_user UNIQUE (event_id, staff_user_id)",
         ]:
             try:
                 conn.execute(text(ddl_sql))
                 conn.commit()
             except Exception:
                 pass
+
+        # Tự động di chuyển dữ liệu cũ từ users.created_by_organizer_id sang bảng staff_profiles (nếu DB cũ còn cột này)
+        try:
+            legacy_rows = conn.execute(
+                text(
+                    "SELECT id, email, created_by_organizer_id FROM users "
+                    "WHERE role = 'STAFF' AND created_by_organizer_id IS NOT NULL"
+                )
+            ).fetchall()
+            for uid, uemail, org_id in legacy_rows:
+                clean_uname = display_staff_username(uemail)
+                conn.execute(
+                    text(
+                        "INSERT IGNORE INTO staff_profiles (user_id, organizer_id, username) "
+                        "VALUES (:uid, :org_id, :uname)"
+                    ),
+                    {"uid": uid, "org_id": org_id, "uname": clean_uname},
+                )
+            conn.commit()
+            for drop_sql in [
+                "DROP INDEX ix_user_role_organizer ON users",
+                "DROP INDEX idx_users_organizer ON users",
+                "ALTER TABLE users DROP COLUMN created_by_organizer_id",
+            ]:
+                try:
+                    conn.execute(text(drop_sql))
+                    conn.commit()
+                except Exception:
+                    pass
+        except Exception:
+            pass
 
     db = next(get_db())
     try:
@@ -280,6 +320,12 @@ def login_with_password(payload: UserLoginRequest, db: Session = Depends(get_db)
     if user.status == UserStatus.INACTIVE:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Tài khoản này đang bị khóa")
 
+    if user.role == UserRole.STAFF:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tài khoản Nhân viên vui lòng chuyển sang tab 'Nhân viên' và nhập kèm Mã Ban tổ chức (VD: ORG-006).",
+        )
+
     clear_login_failures(payload.email)
 
     token_data = {
@@ -290,6 +336,93 @@ def login_with_password(payload: UserLoginRequest, db: Session = Depends(get_db)
     access_token = create_access_token(token_data)
 
     return TokenResponse(access_token=access_token, user=UserResponse.model_validate(user))
+
+
+def format_organizer_code(organizer_id: Optional[int]) -> Optional[str]:
+    if not organizer_id:
+        return None
+    return f"ORG-{int(organizer_id):03d}"
+
+
+def parse_organizer_code(raw_code: str) -> int:
+    """Chuyển mã Ban tổ chức ('ORG-006', '#ORG-006', '6') thành organizer_id (int)."""
+    cleaned = (raw_code or "").strip().upper().lstrip("#")
+    m = re.fullmatch(r"(?:ORG[-_]?)?0*(\d+)", cleaned)
+    if not m:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Mã Ban tổ chức không hợp lệ (ví dụ hợp lệ: ORG-006 hoặc 6).",
+        )
+    return int(m.group(1))
+
+
+def encode_staff_login(organizer_id: int, raw_username: str) -> str:
+    """Gắn tiền tố tổ chức (org<id>:<username>) để nhiều Ban tổ chức có thể dùng trùng tên đăng nhập nhân viên."""
+    clean = raw_username.strip().lower()
+    if ":" in clean and clean.startswith("org"):
+        return clean
+    return f"org{int(organizer_id)}:{clean}"
+
+
+def display_staff_username(stored_email: Optional[str]) -> str:
+    """Tách tiền tố 'org<id>:' để hiển thị tên đăng nhập sạch cho người dùng."""
+    val = (stored_email or "").strip()
+    m = re.match(r"^org\d+:(.+)$", val, flags=re.IGNORECASE)
+    return m.group(1) if m else val
+
+
+@app.post("/api/v1/auth/staff-login", response_model=TokenResponse, tags=["Auth"])
+def login_staff_portal(payload: StaffLoginRequest, db: Session = Depends(get_db)):
+    """Cổng đăng nhập riêng cho Nhân viên sự kiện (STAFF): yêu cầu Mã Ban tổ chức + Tên đăng nhập + Mật khẩu."""
+    org_id = parse_organizer_code(payload.organizer_code)
+    username = payload.username.strip().lower()
+    rate_key = f"staff:{org_id}:{username}"
+    check_login_rate_limit(rate_key)
+
+    organizer = (
+        db.query(User)
+        .filter(User.id == org_id, User.role.in_([UserRole.ORGANIZER, UserRole.ADMIN]))
+        .first()
+    )
+    if not organizer:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Không tìm thấy Ban tổ chức với mã '{payload.organizer_code.strip()}'.",
+        )
+
+    staff_profile = (
+        db.query(StaffProfile)
+        .options(joinedload(StaffProfile.user))
+        .filter(
+            StaffProfile.organizer_id == org_id,
+            StaffProfile.username.ilike(username),
+        )
+        .first()
+    )
+    staff_user = staff_profile.user if staff_profile and staff_profile.user and staff_profile.user.role == UserRole.STAFF else None
+
+    if not staff_user or not verify_password(payload.password, staff_user.password_hash):
+        record_login_failure(rate_key)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Mã Ban tổ chức, tên đăng nhập hoặc mật khẩu không chính xác.",
+        )
+
+    if staff_user.status == UserStatus.INACTIVE:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Tài khoản nhân viên đang bị khóa.")
+
+    clear_login_failures(rate_key)
+
+    clean_username = staff_profile.username if staff_profile else display_staff_username(staff_user.email)
+    token_data = {
+        "sub": str(staff_user.id),
+        "email": clean_username,
+        "role": staff_user.role.value,
+    }
+    access_token = create_access_token(token_data)
+    user_resp = UserResponse.model_validate(staff_user)
+    user_resp.email = clean_username
+    return TokenResponse(access_token=access_token, user=user_resp)
 
 
 @app.post("/api/v1/auth/google", response_model=TokenResponse, tags=["Auth"])
@@ -346,7 +479,10 @@ async def login_with_google(payload: GoogleAuthRequest, db: Session = Depends(ge
 @app.get("/api/v1/auth/me", response_model=UserResponse, tags=["Auth"])
 def get_my_profile(current_user: User = Depends(get_current_user)):
     """Lấy thông tin cá nhân của người dùng hiện tại thông qua JWT Token."""
-    return current_user
+    resp = UserResponse.model_validate(current_user)
+    if current_user.role == UserRole.STAFF:
+        resp.email = display_staff_username(current_user.email)
+    return resp
 
 
 @app.post("/api/v1/auth/refresh", response_model=TokenResponse, tags=["Auth"])
@@ -372,13 +508,16 @@ def refresh_jwt_token(
             )
         remaining_delta = timedelta(seconds=remaining_sec)
 
+    clean_email = display_staff_username(current_user.email) if current_user.role == UserRole.STAFF else current_user.email
     token_data = {
         "sub": str(current_user.id),
-        "email": current_user.email,
+        "email": clean_email,
         "role": current_user.role.value
     }
     new_token = create_access_token(token_data, expires_delta=remaining_delta)
-    return TokenResponse(access_token=new_token, user=UserResponse.model_validate(current_user))
+    user_resp = UserResponse.model_validate(current_user)
+    user_resp.email = clean_email
+    return TokenResponse(access_token=new_token, user=user_resp)
 
 
 # ==============================================================================
@@ -491,15 +630,18 @@ def review_organizer(
 # ==============================================================================
 
 def format_staff_user_response(staff: User, org_staff_id: int) -> StaffUserResponse:
+    org_id = staff.staff_profile.organizer_id if staff.staff_profile else None
+    clean_username = staff.staff_profile.username if staff.staff_profile else display_staff_username(staff.email)
     return StaffUserResponse(
         id=staff.id,
         org_staff_id=org_staff_id,
-        email=staff.email,
+        organizer_code=format_organizer_code(org_id),
+        email=clean_username,
         full_name=staff.full_name,
         phone=staff.phone,
         role=staff.role,
         status=staff.status,
-        created_by_organizer_id=staff.created_by_organizer_id,
+        created_by_organizer_id=org_id,
         created_at=staff.created_at,
     )
 
@@ -508,9 +650,9 @@ def get_org_staff_seq_map(db: Session, organizer_id: Optional[int]) -> dict:
     if not organizer_id:
         return {}
     staff_asc = (
-        db.query(User.id)
-        .filter(User.role == UserRole.STAFF, User.created_by_organizer_id == organizer_id)
-        .order_by(User.id.asc())
+        db.query(StaffProfile.user_id)
+        .filter(StaffProfile.organizer_id == organizer_id)
+        .order_by(StaffProfile.user_id.asc())
         .all()
     )
     return {uid: idx + 1 for idx, (uid,) in enumerate(staff_asc)}
@@ -522,40 +664,47 @@ def create_staff_account(
     current_user: User = Depends(require_roles([UserRole.ORGANIZER, UserRole.ADMIN])),
     db: Session = Depends(get_db)
 ):
-    """Ban tổ chức tạo tài khoản riêng biệt cho Nhân viên (STAFF) thuộc quyền quản lý của mình."""
-    normalized_email = payload.email.strip().lower()
-    existing_user = db.query(User).filter(User.email.ilike(normalized_email)).first()
-    if existing_user:
-        if existing_user.role == UserRole.STAFF:
-            if existing_user.created_by_organizer_id == current_user.id:
-                detail_msg = f"Email '{normalized_email}' đã có trong danh sách nhân sự của Ban tổ chức bạn rồi."
-            else:
-                detail_msg = (
-                    f"Email '{normalized_email}' đã được đăng ký làm nhân sự của một Ban tổ chức khác. "
-                    f"Mỗi tài khoản nhân viên chỉ thuộc về 1 Ban tổ chức duy nhất — vui lòng cấp email khác "
-                    f"(ví dụ: thêm hậu tố tên tổ chức của bạn)."
-                )
-        else:
-            detail_msg = (
-                f"Email '{normalized_email}' đã tồn tại trên hệ thống với vai trò '{existing_user.role.value}'. "
-                f"Vui lòng sử dụng một email riêng biệt để cấp tài khoản Nhân viên (STAFF)."
-            )
+    """Ban tổ chức tạo tài khoản riêng biệt cho Nhân viên (STAFF) — lưu hồ sơ nhân sự trong bảng staff_profiles."""
+    normalized_username = payload.email.strip().lower()
+    if " " in normalized_username or ":" in normalized_username:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=detail_msg
+            detail="Tên đăng nhập nhân viên không được chứa dấu cách hoặc dấu hai chấm (:).",
         )
 
+    existing_in_org = (
+        db.query(StaffProfile)
+        .filter(
+            StaffProfile.organizer_id == current_user.id,
+            StaffProfile.username.ilike(normalized_username),
+        )
+        .first()
+    )
+    if existing_in_org:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Tên đăng nhập '{normalized_username}' đã có trong danh sách nhân sự của Ban tổ chức bạn rồi.",
+        )
+
+    scoped_login = encode_staff_login(current_user.id, normalized_username)
     new_staff = User(
-        email=normalized_email,
+        email=scoped_login,
         password_hash=hash_password(payload.password),
         full_name=payload.full_name,
         phone=payload.phone,
         role=UserRole.STAFF,
         status=UserStatus.ACTIVE,
-        created_by_organizer_id=current_user.id,
         auth_provider="LOCAL"
     )
     db.add(new_staff)
+    db.flush()
+
+    profile = StaffProfile(
+        user_id=new_staff.id,
+        organizer_id=current_user.id,
+        username=normalized_username,
+    )
+    db.add(profile)
     db.commit()
     db.refresh(new_staff)
     seq_map = get_org_staff_seq_map(db, current_user.id)
@@ -571,18 +720,26 @@ def list_my_managed_staff(
     if current_user.role == UserRole.ORGANIZER:
         staff_asc = (
             db.query(User)
-            .filter(User.role == UserRole.STAFF, User.created_by_organizer_id == current_user.id)
+            .join(StaffProfile, StaffProfile.user_id == User.id)
+            .options(joinedload(User.staff_profile))
+            .filter(User.role == UserRole.STAFF, StaffProfile.organizer_id == current_user.id)
             .order_by(User.id.asc())
             .all()
         )
         return [format_staff_user_response(s, org_staff_id=idx + 1) for idx, s in enumerate(staff_asc)]
 
-    # Với ADMIN: vẫn đánh số thứ tự độc lập theo từng created_by_organizer_id
-    all_staff_asc = db.query(User).filter(User.role == UserRole.STAFF).order_by(User.id.asc()).all()
+    # Với ADMIN: vẫn đánh số thứ tự độc lập theo từng organizer_id trong staff_profiles
+    all_staff_asc = (
+        db.query(User)
+        .options(joinedload(User.staff_profile))
+        .filter(User.role == UserRole.STAFF)
+        .order_by(User.id.asc())
+        .all()
+    )
     counters = {}
     result = []
     for s in all_staff_asc:
-        org_key = s.created_by_organizer_id or 0
+        org_key = s.staff_profile.organizer_id if s.staff_profile else 0
         counters[org_key] = counters.get(org_key, 0) + 1
         result.append(format_staff_user_response(s, org_staff_id=counters[org_key]))
     return result
@@ -595,19 +752,26 @@ def delete_my_managed_staff(
     db: Session = Depends(get_db)
 ):
     """Ban tổ chức xóa nhân viên thuộc danh sách quản lý riêng của mình."""
-    staff_user = db.query(User).filter(User.id == staff_id, User.role == UserRole.STAFF).first()
+    staff_user = (
+        db.query(User)
+        .options(joinedload(User.staff_profile))
+        .filter(User.id == staff_id, User.role == UserRole.STAFF)
+        .first()
+    )
     if not staff_user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy nhân viên")
 
-    if current_user.role == UserRole.ORGANIZER and staff_user.created_by_organizer_id != current_user.id:
+    staff_org_id = staff_user.staff_profile.organizer_id if staff_user.staff_profile else None
+    if current_user.role == UserRole.ORGANIZER and staff_org_id != current_user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Bạn chỉ có quyền xóa nhân viên thuộc danh sách riêng của Ban tổ chức mình."
         )
 
+    staff_label = staff_user.staff_profile.username if staff_user.staff_profile else display_staff_username(staff_user.email)
     db.delete(staff_user)
     db.commit()
-    return {"message": f"Đã xóa nhân viên '{staff_user.email}' khỏi danh sách của bạn."}
+    return {"message": f"Đã xóa nhân viên '{staff_label}' khỏi danh sách của bạn."}
 
 
 @app.post("/api/v1/staff/assign", response_model=StaffAssignmentResponse, tags=["Staff Management"])
@@ -622,11 +786,27 @@ def assign_event_staff(
     - RÀNG BUỘC 2: Mỗi Ban tổ chức chỉ được phân công nhân viên nằm trong danh sách nhân viên riêng của mình.
     """
     normalized_staff_email = payload.staff_email.strip().lower()
-    staff_user = db.query(User).filter(User.email.ilike(normalized_staff_email)).first()
+    staff_profile = (
+        db.query(StaffProfile)
+        .options(joinedload(StaffProfile.user))
+        .filter(
+            StaffProfile.organizer_id == current_user.id,
+            StaffProfile.username.ilike(normalized_staff_email),
+        )
+        .first()
+    )
+    staff_user = staff_profile.user if staff_profile else None
+    if not staff_user:
+        staff_user = (
+            db.query(User)
+            .options(joinedload(User.staff_profile))
+            .filter(User.email.ilike(normalized_staff_email))
+            .first()
+        )
     if not staff_user:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Không tìm thấy tài khoản nhân viên với email '{normalized_staff_email}'."
+            detail=f"Không tìm thấy tài khoản nhân viên '{normalized_staff_email}'."
         )
 
     if staff_user.role != UserRole.STAFF:
@@ -639,7 +819,8 @@ def assign_event_staff(
             )
         )
 
-    if current_user.role == UserRole.ORGANIZER and staff_user.created_by_organizer_id != current_user.id:
+    staff_org_id = staff_user.staff_profile.organizer_id if staff_user.staff_profile else None
+    if current_user.role == UserRole.ORGANIZER and staff_org_id != current_user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=(
@@ -676,7 +857,8 @@ def assign_event_staff(
         db.commit()
         db.refresh(assignment)
 
-    seq_map = get_org_staff_seq_map(db, staff_user.created_by_organizer_id or current_user.id)
+    seq_map = get_org_staff_seq_map(db, staff_org_id or current_user.id)
+    staff_label = staff_user.staff_profile.username if staff_user.staff_profile else display_staff_username(staff_user.email)
     return StaffAssignmentResponse(
         id=assignment.id,
         event_id=assignment.event_id,
@@ -684,7 +866,7 @@ def assign_event_staff(
         staff_user_id=staff_user.id,
         org_staff_id=seq_map.get(staff_user.id, 1),
         staff_name=staff_user.full_name,
-        staff_email=staff_user.email,
+        staff_email=staff_label,
         staff_role_title=assignment.staff_role_title,
         permissions=assignment.permissions,
         is_active=assignment.is_active,
@@ -704,7 +886,7 @@ def list_event_staff(
     """
     query = (
         db.query(EventStaffAssignment)
-        .options(joinedload(EventStaffAssignment.staff_user))
+        .options(joinedload(EventStaffAssignment.staff_user).joinedload(User.staff_profile))
         .filter(
             EventStaffAssignment.event_id == event_id,
             EventStaffAssignment.is_active == True
@@ -717,9 +899,18 @@ def list_event_staff(
     seq_cache = {}
     result = []
     for a in assignments:
-        org_id = (a.staff_user.created_by_organizer_id if a.staff_user else None) or a.assigned_by_organizer_id
+        org_id = (
+            a.staff_user.staff_profile.organizer_id
+            if a.staff_user and a.staff_user.staff_profile
+            else None
+        ) or a.assigned_by_organizer_id
         if org_id not in seq_cache:
             seq_cache[org_id] = get_org_staff_seq_map(db, org_id)
+        staff_label = (
+            a.staff_user.staff_profile.username
+            if a.staff_user and a.staff_user.staff_profile
+            else (display_staff_username(a.staff_user.email) if a.staff_user else "Unknown")
+        )
         result.append(
             StaffAssignmentResponse(
                 id=a.id,
@@ -728,7 +919,7 @@ def list_event_staff(
                 staff_user_id=a.staff_user_id,
                 org_staff_id=seq_cache[org_id].get(a.staff_user_id, 1),
                 staff_name=a.staff_user.full_name if a.staff_user else "Unknown",
-                staff_email=a.staff_user.email if a.staff_user else "Unknown",
+                staff_email=staff_label,
                 staff_role_title=a.staff_role_title or "Nhân viên Sự kiện",
                 permissions=a.permissions,
                 is_active=a.is_active,

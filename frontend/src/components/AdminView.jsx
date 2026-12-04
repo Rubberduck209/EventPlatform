@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../api';
 import ToastNotification from './ToastNotification';
+import AdminRevenueTab from './AdminRevenueTab';
 
 const cleanName = (val) => (val ? String(val).replace(/\s*\([^)]*\)/g, '').trim() : '');
 
@@ -174,6 +175,14 @@ export default function AdminView({ user, onLogout }) {
             >
               {allOrganizers.length}
             </span>
+          </button>
+          <button
+            type="button"
+            className={`portal-switch-btn ${tab === 'revenue' ? 'active' : ''}`}
+            onClick={() => setTab('revenue')}
+            style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}
+          >
+            <span>📊 Thống kê doanh thu & Đối soát</span>
           </button>
         </div>
 
@@ -432,6 +441,11 @@ export default function AdminView({ user, onLogout }) {
               </table>
             )}
           </div>
+        )}
+
+        {/* TAB 3: Thống kê Doanh thu Toàn sàn & Đối soát (Reporting Service) */}
+        {tab === 'revenue' && (
+          <AdminRevenueTab onNotify={setMsg} />
         )}
 
         {/* Modal Xem chi tiết Hồ sơ Pháp lý / Tài liệu */}

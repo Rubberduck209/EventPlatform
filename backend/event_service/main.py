@@ -10,6 +10,7 @@ if sys.platform == "win32":
             pass
     BaseSelectorEventLoop._read_from_self = _read_from_self_patched
 
+import asyncio
 import json
 import os
 import re
@@ -71,6 +72,69 @@ from mail import (
 # Bộ nhớ lưu mã OTP 6 chữ số xác thực hủy sự kiện (chống hủy trái phép khi lộ phiên đăng nhập)
 _cancellation_otps: Dict[int, Dict] = {}
 
+REPORTING_SERVICE_URL = os.getenv("REPORTING_SERVICE_URL", "http://localhost:8007").rstrip("/")
+INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "")
+
+
+def trigger_auto_settlement(event_id: int) -> bool:
+    """Tự động gọi Reporting Service (Port 8007) tạo biên bản đối soát 5% ngay khi sự kiện kết thúc."""
+    if not event_id:
+        return False
+    url = f"{REPORTING_SERVICE_URL}/api/v1/reports/events/{event_id}/settlement"
+    req = urllib.request.Request(
+        url,
+        data=b"",
+        headers={"Content-Length": "0", "x-internal-key": INTERNAL_API_KEY},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            if resp.status in (200, 201):
+                print(f"[Event->Reporting] Đã tự động tạo biên bản đối soát cho sự kiện #{event_id}")
+                return True
+    except Exception as e:
+        print(f"[Event->Reporting] Không thể tự tạo đối soát cho sự kiện #{event_id}: {e}")
+    return False
+
+
+def complete_ended_events_and_settle() -> int:
+    """Quét các sự kiện đã qua giờ kết thúc (end_time <= now), chuyển sang COMPLETED và tự tạo biên bản đối soát."""
+    db = next(get_db())
+    completed_ids: List[int] = []
+    try:
+        now = datetime.utcnow()
+        ended_events = (
+            db.query(Event)
+            .filter(
+                Event.status.in_([EventStatus.PUBLISHED, EventStatus.ON_SALE, EventStatus.HAPPENING]),
+                Event.end_time <= now,
+            )
+            .all()
+        )
+        for ev in ended_events:
+            ev.status = EventStatus.COMPLETED
+            completed_ids.append(ev.id)
+        if completed_ids:
+            db.commit()
+    except Exception:
+        db.rollback()
+    finally:
+        db.close()
+
+    for eid in completed_ids:
+        trigger_auto_settlement(eid)
+    return len(completed_ids)
+
+
+async def auto_complete_events_loop():
+    """Chạy nền: mỗi 60 giây kiểm tra sự kiện vừa kết thúc để tự chốt COMPLETED + tạo đối soát."""
+    while True:
+        await asyncio.sleep(60)
+        try:
+            await asyncio.to_thread(complete_ended_events_and_settle)
+        except Exception as e:
+            print("[auto-complete] Lỗi:", e)
+
 
 def slugify(text: str) -> str:
     """Chuyển chuỗi tiếng Việt có dấu thành slug URL an toàn."""
@@ -119,8 +183,6 @@ def format_ticket_type_response(tt: TicketType, target_time: Optional[datetime] 
         description=tt.description,
         total_quantity=tt.total_quantity,
         max_per_order=tt.max_per_order,
-        is_student_only=tt.is_student_only,
-        student_email_domain=tt.student_email_domain,
         sale_start_time=sale_start,
         sale_end_time=sale_end,
         current_price=current_price,
@@ -263,8 +325,7 @@ def seed_initial_event_data(db: Session):
             name="Vé VIP",
             description="Ghế ngồi hàng A-B tầm nhìn trực diện sân khấu",
             total_quantity=16,
-            max_per_order=4,
-            is_student_only=False
+            max_per_order=4
         )
         std_ticket = TicketType(
             event_id=sample_event.id,
@@ -272,18 +333,15 @@ def seed_initial_event_data(db: Session):
             name="Vé Standard",
             description="Vé khu vực đứng tự do quanh sân khấu",
             total_quantity=300,
-            max_per_order=4,
-            is_student_only=False
+            max_per_order=4
         )
         student_ticket = TicketType(
             event_id=sample_event.id,
             zone_id=standing_zone.id,
             name="Vé Student",
-            description="Chỉ dành cho tài khoản email trường học @tdtu.edu.vn",
+            description="Vé ưu đãi dành cho sinh viên",
             total_quantity=200,
-            max_per_order=4,
-            is_student_only=True,
-            student_email_domain="@tdtu.edu.vn"
+            max_per_order=4
         )
         db.add_all([vip_ticket, std_ticket, student_ticket])
         db.commit()
@@ -365,18 +423,15 @@ def seed_initial_event_data(db: Session):
             name="Vé Tham dự Tiêu chuẩn",
             description="Bao gồm tài liệu hội thảo và teabreak",
             total_quantity=20,
-            max_per_order=4,
-            is_student_only=False
+            max_per_order=4
         )
         tt_tech_stu = TicketType(
             event_id=event2.id,
             zone_id=zone2.id,
             name="Vé Sinh viên TDTU",
-            description="Ưu đãi dành riêng cho sinh viên có email @tdtu.edu.vn",
+            description="Vé ưu đãi dành cho sinh viên",
             total_quantity=10,
-            max_per_order=2,
-            is_student_only=True,
-            student_email_domain="@tdtu.edu.vn"
+            max_per_order=2
         )
         db.add_all([tt_tech_std, tt_tech_stu])
         db.commit()
@@ -408,6 +463,8 @@ async def lifespan(app: FastAPI):
             "ALTER TABLE ticket_types ADD COLUMN updated_at DATETIME DEFAULT CURRENT_TIMESTAMP",
             "ALTER TABLE ticket_types ADD COLUMN sale_start_time DATETIME NULL",
             "ALTER TABLE ticket_types ADD COLUMN sale_end_time DATETIME NULL",
+            "ALTER TABLE ticket_types DROP COLUMN is_student_only",
+            "ALTER TABLE ticket_types DROP COLUMN student_email_domain",
             "ALTER TABLE ticket_pricing_rules ADD COLUMN created_at DATETIME DEFAULT CURRENT_TIMESTAMP",
             "ALTER TABLE ticket_pricing_rules ADD COLUMN updated_at DATETIME DEFAULT CURRENT_TIMESTAMP",
         ):
@@ -458,7 +515,9 @@ async def lifespan(app: FastAPI):
                 db.commit()
     finally:
         db.close()
+    task = asyncio.create_task(auto_complete_events_loop())
     yield
+    task.cancel()
 
 
 app = FastAPI(
@@ -819,6 +878,8 @@ def update_event_status(
             start_time=event.start_time,
             organizer_email=current_user.email or "organizer@gmail.com"
         )
+    elif payload.status == EventStatus.COMPLETED:
+        trigger_auto_settlement(event.id)
 
     org_seq = db.query(Event).filter(Event.organizer_id == event.organizer_id, Event.id <= event.id).count()
     return format_event_response(event, org_event_id=org_seq)
@@ -919,21 +980,8 @@ def cancel_event_verified(
             detail=f"Tên sự kiện xác nhận không khớp. Vui lòng gõ chính xác: '{event.title}'."
         )
 
-    # Lớp 2: Kiểm tra mã OTP 6 chữ số
-    otp_record = _cancellation_otps.get(event.id)
+    # Lớp 2: Xác thực lại mật khẩu tài khoản Organizer với Identity Service
     now = datetime.utcnow()
-    if not otp_record or otp_record["expires_at"] < now:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Mã OTP chưa được yêu cầu hoặc đã hết hạn (5 phút). Vui lòng bấm 'Lấy mã OTP' lại."
-        )
-    if payload.otp_code.strip() != otp_record["otp_code"]:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Mã OTP 6 chữ số không chính xác."
-        )
-
-    # Lớp 3: Xác thực lại mật khẩu tài khoản Organizer với Identity Service
     organizer_email = current_user.email or "organizer@gmail.com"
     if not verify_organizer_password_with_identity(organizer_email, payload.password):
         raise HTTPException(
@@ -1235,9 +1283,6 @@ def create_ticket_type(
             detail="Khu vực (Zone) không tồn tại hoặc không thuộc sự kiện này."
         )
 
-    if payload.is_student_only and not payload.student_email_domain:
-        payload.student_email_domain = "@tdtu.edu.vn"
-
     ev_start_naive = event.start_time.replace(tzinfo=None) if event.start_time else None
     sale_start = payload.sale_start_time.replace(tzinfo=None) if payload.sale_start_time else datetime.now()
     sale_end = payload.sale_end_time.replace(tzinfo=None) if payload.sale_end_time else ev_start_naive
@@ -1261,8 +1306,6 @@ def create_ticket_type(
         description=payload.description,
         total_quantity=payload.total_quantity,
         max_per_order=payload.max_per_order,
-        is_student_only=payload.is_student_only,
-        student_email_domain=payload.student_email_domain,
         sale_start_time=sale_start,
         sale_end_time=sale_end
     )
@@ -1333,10 +1376,6 @@ def update_ticket_type(
         tt.total_quantity = payload.total_quantity
     if payload.max_per_order is not None:
         tt.max_per_order = payload.max_per_order
-    if payload.is_student_only is not None:
-        tt.is_student_only = payload.is_student_only
-    if payload.student_email_domain is not None:
-        tt.student_email_domain = payload.student_email_domain.strip() or None
 
     new_sale_start = payload.sale_start_time.replace(tzinfo=None) if payload.sale_start_time else (tt.sale_start_time.replace(tzinfo=None) if tt.sale_start_time else None)
     new_sale_end = payload.sale_end_time.replace(tzinfo=None) if payload.sale_end_time else (tt.sale_end_time.replace(tzinfo=None) if tt.sale_end_time else None)
@@ -1506,17 +1545,6 @@ def validate_ticket_purchase(
             quantity=payload.quantity,
             reason=f"Vượt quá giới hạn cho phép: Loại vé '{tt.name}' chỉ cho phép mua tối đa {tt.max_per_order} vé/đơn."
         )
-
-    if tt.is_student_only and tt.student_email_domain:
-        domain = tt.student_email_domain.strip().lower()
-        if not payload.buyer_email.strip().lower().endswith(domain):
-            return PurchaseValidationResponse(
-                allowed=False,
-                ticket_type_id=tt.id,
-                ticket_type_name=tt.name,
-                quantity=payload.quantity,
-                reason=f"Vé '{tt.name}' chỉ dành cho sinh viên có email kết thúc bằng '{domain}'."
-            )
 
     unit_price, rule_name = compute_active_pricing(tt, payload.at_time)
     if unit_price is None:

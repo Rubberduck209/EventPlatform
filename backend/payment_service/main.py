@@ -61,7 +61,27 @@ import urllib.request
 import urllib.parse
 
 BOOKING_SERVICE_URL = os.getenv("BOOKING_SERVICE_URL", "http://localhost:8003").rstrip("/")
+IDENTITY_SERVICE_URL = os.getenv("IDENTITY_SERVICE_URL", "http://localhost:8001").rstrip("/")
 INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "")
+
+
+def lookup_customer_email(customer_id: int) -> Optional[str]:
+    """Tra cứu email thật của khách hàng từ Identity Service qua REST nội bộ."""
+    if not customer_id or not INTERNAL_API_KEY:
+        return None
+    try:
+        req = urllib.request.Request(
+            f"{IDENTITY_SERVICE_URL}/internal/users/{customer_id}",
+            headers={"x-internal-key": INTERNAL_API_KEY},
+            method="GET",
+        )
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            if resp.status == 200:
+                data = json.loads(resp.read().decode("utf-8"))
+                return data.get("email")
+    except Exception:
+        pass
+    return None
 
 
 def notify_booking_service(booking_id: int, status: str) -> bool:
@@ -391,7 +411,7 @@ def create_payment_session(
 def process_vnpay_ipn_params(
     params: Dict[str, Any],
     db: Session,
-    customer_email: str = "customer1@gmail.com",
+    customer_email: Optional[str] = None,
 ) -> VNPayIPNResponse:
     """
     Xử lý chuẩn xác luồng Instant Payment Notification (IPN) từ VNPay:
@@ -439,6 +459,7 @@ def process_vnpay_ipn_params(
     # Bước 5: Ghi nhận kết quả giao dịch và lưu khóa Idempotency
     now = datetime.utcnow()
     req_hash = compute_request_hash(params)
+    resolved_email = customer_email or lookup_customer_email(payment.customer_id) or "customer1@gmail.com"
 
     if response_code == "00" and transaction_status == "00":
         payment.status = PaymentStatus.SUCCESS
@@ -451,7 +472,7 @@ def process_vnpay_ipn_params(
             booking_id=payment.booking_id,
             amount=float(payment.amount),
             gateway_transaction_no=transaction_no,
-            customer_email=customer_email,
+            customer_email=resolved_email,
         )
     else:
         payment.status = PaymentStatus.FAILED
@@ -463,7 +484,7 @@ def process_vnpay_ipn_params(
             booking_id=payment.booking_id,
             amount=float(payment.amount),
             reason=f"VNPay ResponseCode={response_code}",
-            customer_email=customer_email,
+            customer_email=resolved_email,
         )
 
     result = VNPayIPNResponse(RspCode="00", Message="Confirm Success")
@@ -816,6 +837,7 @@ def list_payment_mail_logs():
 def redirect_to_vnpay_checkout(
     payment_id: int,
     request: Request,
+    bank_code: Optional[str] = Query(default=None, description="Mã ngân hàng VNPay (VD: NCB, VNPAYQR, VIETCOMBANK...)"),
     db: Session = Depends(get_db),
 ):
     """
@@ -873,6 +895,7 @@ def redirect_to_vnpay_checkout(
         amount_vnd=float(payment.amount),
         order_desc=f"Thanh toan don dat ve {payment.booking_id} - {payment.payment_code}",
         client_ip=client_ip,
+        bank_code=(bank_code or "").strip() or None,
     )
     return RedirectResponse(url=fresh_url, status_code=status.HTTP_302_FOUND)
 

@@ -1,0 +1,489 @@
+<mxfile host="app.diagrams.net" agent="Antigravity" version="24.0.0" type="device">
+  <diagram id="erd-booking-db" name="3. booking_DB">
+    <mxGraphModel dx="1000" dy="660" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="920" pageHeight="580" background="#FFFFFF" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="box_booking_db" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#94A3B8;strokeWidth=1.5;dashed=1;dashPattern=8 6;" value="" vertex="1">
+          <mxGeometry height="500" width="840" x="40" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl_booking_db" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontColor=#0F172A;fontSize=18;fontStyle=1;" value="booking_DB" vertex="1">
+          <mxGeometry height="30" width="200" x="360" y="55" as="geometry" />
+        </mxCell>
+        <mxCell id="t_bookings" value="bookings" style="shape=table;startSize=30;container=1;collapsible=1;childLayout=tableLayout;fixedRows=1;rowLines=1;fontStyle=1;align=center;resizeLast=1;html=1;fillColor=#E2E8F0;fontColor=#0F172A;strokeColor=#64748B;fontFamily=Arial;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="70" y="105" width="350" height="212" as="geometry" />
+        </mxCell>
+        <mxCell id="t_bookings_r0" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#FFFFFF;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#64748B;" vertex="1" parent="t_bookings">
+          <mxGeometry y="30" width="350" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_bookings_r0_c1" value="PK" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=center;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="t_bookings_r0">
+          <mxGeometry width="54" height="26" as="geometry">
+            <mxRectangle width="54" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_bookings_r0_c2" value="id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=12;fontStyle=5;fontColor=#0F172A;" vertex="1" parent="t_bookings_r0">
+          <mxGeometry x="54" width="184" height="26" as="geometry">
+            <mxRectangle width="184" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_bookings_r0_c3" value="INT" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#475569;" vertex="1" parent="t_bookings_r0">
+          <mxGeometry x="238" width="112" height="26" as="geometry">
+            <mxRectangle width="112" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_bookings_r1" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#FFFFFF;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#CBD5E1;" vertex="1" parent="t_bookings">
+          <mxGeometry y="56" width="350" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_bookings_r1_c1" value="LFK" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=center;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#0284C7;" vertex="1" parent="t_bookings_r1">
+          <mxGeometry width="54" height="26" as="geometry">
+            <mxRectangle width="54" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_bookings_r1_c2" value="user_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=12;fontStyle=0;fontColor=#0F172A;" vertex="1" parent="t_bookings_r1">
+          <mxGeometry x="54" width="184" height="26" as="geometry">
+            <mxRectangle width="184" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_bookings_r1_c3" value="VARCHAR(50)" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=0;fontColor=#475569;" vertex="1" parent="t_bookings_r1">
+          <mxGeometry x="238" width="112" height="26" as="geometry">
+            <mxRectangle width="112" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_bookings_r2" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#FFFFFF;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#CBD5E1;" vertex="1" parent="t_bookings">
+          <mxGeometry y="82" width="350" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_bookings_r2_c1" value="LFK" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=center;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#0284C7;" vertex="1" parent="t_bookings_r2">
+          <mxGeometry width="54" height="26" as="geometry">
+            <mxRectangle width="54" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_bookings_r2_c2" value="event_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=12;fontStyle=0;fontColor=#0F172A;" vertex="1" parent="t_bookings_r2">
+          <mxGeometry x="54" width="184" height="26" as="geometry">
+            <mxRectangle width="184" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_bookings_r2_c3" value="VARCHAR(50)" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=0;fontColor=#475569;" vertex="1" parent="t_bookings_r2">
+          <mxGeometry x="238" width="112" height="26" as="geometry">
+            <mxRectangle width="112" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_bookings_r3" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#FFFFFF;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#CBD5E1;" vertex="1" parent="t_bookings">
+          <mxGeometry y="108" width="350" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_bookings_r3_c1" value="" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=center;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="t_bookings_r3">
+          <mxGeometry width="54" height="26" as="geometry">
+            <mxRectangle width="54" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_bookings_r3_c2" value="status" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=12;fontStyle=0;fontColor=#0F172A;" vertex="1" parent="t_bookings_r3">
+          <mxGeometry x="54" width="184" height="26" as="geometry">
+            <mxRectangle width="184" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_bookings_r3_c3" value="VARCHAR(20)" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=0;fontColor=#475569;" vertex="1" parent="t_bookings_r3">
+          <mxGeometry x="238" width="112" height="26" as="geometry">
+            <mxRectangle width="112" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_bookings_r4" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#FFFFFF;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#CBD5E1;" vertex="1" parent="t_bookings">
+          <mxGeometry y="134" width="350" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_bookings_r4_c1" value="" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=center;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="t_bookings_r4">
+          <mxGeometry width="54" height="26" as="geometry">
+            <mxRectangle width="54" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_bookings_r4_c2" value="total_amount" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=12;fontStyle=0;fontColor=#0F172A;" vertex="1" parent="t_bookings_r4">
+          <mxGeometry x="54" width="184" height="26" as="geometry">
+            <mxRectangle width="184" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_bookings_r4_c3" value="DECIMAL(12,2)" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=0;fontColor=#475569;" vertex="1" parent="t_bookings_r4">
+          <mxGeometry x="238" width="112" height="26" as="geometry">
+            <mxRectangle width="112" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_bookings_r5" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#FFFFFF;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#CBD5E1;" vertex="1" parent="t_bookings">
+          <mxGeometry y="160" width="350" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_bookings_r5_c1" value="" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=center;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="t_bookings_r5">
+          <mxGeometry width="54" height="26" as="geometry">
+            <mxRectangle width="54" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_bookings_r5_c2" value="created_at" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=12;fontStyle=0;fontColor=#0F172A;" vertex="1" parent="t_bookings_r5">
+          <mxGeometry x="54" width="184" height="26" as="geometry">
+            <mxRectangle width="184" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_bookings_r5_c3" value="DATETIME" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=0;fontColor=#475569;" vertex="1" parent="t_bookings_r5">
+          <mxGeometry x="238" width="112" height="26" as="geometry">
+            <mxRectangle width="112" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_bookings_r6" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#FFFFFF;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#CBD5E1;" vertex="1" parent="t_bookings">
+          <mxGeometry y="186" width="350" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_bookings_r6_c1" value="" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=center;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="t_bookings_r6">
+          <mxGeometry width="54" height="26" as="geometry">
+            <mxRectangle width="54" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_bookings_r6_c2" value="expires_at" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=12;fontStyle=0;fontColor=#0F172A;" vertex="1" parent="t_bookings_r6">
+          <mxGeometry x="54" width="184" height="26" as="geometry">
+            <mxRectangle width="184" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_bookings_r6_c3" value="DATETIME" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=0;fontColor=#475569;" vertex="1" parent="t_bookings_r6">
+          <mxGeometry x="238" width="112" height="26" as="geometry">
+            <mxRectangle width="112" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_booking_items" value="booking_items" style="shape=table;startSize=30;container=1;collapsible=1;childLayout=tableLayout;fixedRows=1;rowLines=1;fontStyle=1;align=center;resizeLast=1;html=1;fillColor=#E2E8F0;fontColor=#0F172A;strokeColor=#64748B;fontFamily=Arial;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="490" y="105" width="355" height="186" as="geometry" />
+        </mxCell>
+        <mxCell id="t_booking_items_r0" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#FFFFFF;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#64748B;" vertex="1" parent="t_booking_items">
+          <mxGeometry y="30" width="355" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_booking_items_r0_c1" value="PK" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=center;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="t_booking_items_r0">
+          <mxGeometry width="54" height="26" as="geometry">
+            <mxRectangle width="54" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_booking_items_r0_c2" value="id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=12;fontStyle=5;fontColor=#0F172A;" vertex="1" parent="t_booking_items_r0">
+          <mxGeometry x="54" width="189" height="26" as="geometry">
+            <mxRectangle width="189" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_booking_items_r0_c3" value="INT" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#475569;" vertex="1" parent="t_booking_items_r0">
+          <mxGeometry x="243" width="112" height="26" as="geometry">
+            <mxRectangle width="112" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_booking_items_r1" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#FFFFFF;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#CBD5E1;" vertex="1" parent="t_booking_items">
+          <mxGeometry y="56" width="355" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_booking_items_r1_c1" value="FK" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=center;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="t_booking_items_r1">
+          <mxGeometry width="54" height="26" as="geometry">
+            <mxRectangle width="54" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_booking_items_r1_c2" value="booking_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=12;fontStyle=0;fontColor=#0F172A;" vertex="1" parent="t_booking_items_r1">
+          <mxGeometry x="54" width="189" height="26" as="geometry">
+            <mxRectangle width="189" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_booking_items_r1_c3" value="INT" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=0;fontColor=#475569;" vertex="1" parent="t_booking_items_r1">
+          <mxGeometry x="243" width="112" height="26" as="geometry">
+            <mxRectangle width="112" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_booking_items_r2" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#FFFFFF;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#CBD5E1;" vertex="1" parent="t_booking_items">
+          <mxGeometry y="82" width="355" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_booking_items_r2_c1" value="LFK" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=center;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#0284C7;" vertex="1" parent="t_booking_items_r2">
+          <mxGeometry width="54" height="26" as="geometry">
+            <mxRectangle width="54" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_booking_items_r2_c2" value="ticket_type_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=12;fontStyle=0;fontColor=#0F172A;" vertex="1" parent="t_booking_items_r2">
+          <mxGeometry x="54" width="189" height="26" as="geometry">
+            <mxRectangle width="189" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_booking_items_r2_c3" value="VARCHAR(50)" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=0;fontColor=#475569;" vertex="1" parent="t_booking_items_r2">
+          <mxGeometry x="243" width="112" height="26" as="geometry">
+            <mxRectangle width="112" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_booking_items_r3" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#FFFFFF;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#CBD5E1;" vertex="1" parent="t_booking_items">
+          <mxGeometry y="108" width="355" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_booking_items_r3_c1" value="LFK" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=center;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#0284C7;" vertex="1" parent="t_booking_items_r3">
+          <mxGeometry width="54" height="26" as="geometry">
+            <mxRectangle width="54" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_booking_items_r3_c2" value="seat_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=12;fontStyle=0;fontColor=#0F172A;" vertex="1" parent="t_booking_items_r3">
+          <mxGeometry x="54" width="189" height="26" as="geometry">
+            <mxRectangle width="189" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_booking_items_r3_c3" value="VARCHAR(50)" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=0;fontColor=#475569;" vertex="1" parent="t_booking_items_r3">
+          <mxGeometry x="243" width="112" height="26" as="geometry">
+            <mxRectangle width="112" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_booking_items_r4" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#FFFFFF;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#CBD5E1;" vertex="1" parent="t_booking_items">
+          <mxGeometry y="134" width="355" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_booking_items_r4_c1" value="" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=center;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="t_booking_items_r4">
+          <mxGeometry width="54" height="26" as="geometry">
+            <mxRectangle width="54" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_booking_items_r4_c2" value="quantity" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=12;fontStyle=0;fontColor=#0F172A;" vertex="1" parent="t_booking_items_r4">
+          <mxGeometry x="54" width="189" height="26" as="geometry">
+            <mxRectangle width="189" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_booking_items_r4_c3" value="INT" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=0;fontColor=#475569;" vertex="1" parent="t_booking_items_r4">
+          <mxGeometry x="243" width="112" height="26" as="geometry">
+            <mxRectangle width="112" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_booking_items_r5" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#FFFFFF;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#CBD5E1;" vertex="1" parent="t_booking_items">
+          <mxGeometry y="160" width="355" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_booking_items_r5_c1" value="" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=center;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="t_booking_items_r5">
+          <mxGeometry width="54" height="26" as="geometry">
+            <mxRectangle width="54" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_booking_items_r5_c2" value="unit_price" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=12;fontStyle=0;fontColor=#0F172A;" vertex="1" parent="t_booking_items_r5">
+          <mxGeometry x="54" width="189" height="26" as="geometry">
+            <mxRectangle width="189" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_booking_items_r5_c3" value="DECIMAL(12,2)" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=0;fontColor=#475569;" vertex="1" parent="t_booking_items_r5">
+          <mxGeometry x="243" width="112" height="26" as="geometry">
+            <mxRectangle width="112" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_seat_reservations" value="seat_reservations" style="shape=table;startSize=30;container=1;collapsible=1;childLayout=tableLayout;fixedRows=1;rowLines=1;fontStyle=1;align=center;resizeLast=1;html=1;fillColor=#E2E8F0;fontColor=#0F172A;strokeColor=#64748B;fontFamily=Arial;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="490" y="325" width="355" height="186" as="geometry" />
+        </mxCell>
+        <mxCell id="t_seat_reservations_r0" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#FFFFFF;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#64748B;" vertex="1" parent="t_seat_reservations">
+          <mxGeometry y="30" width="355" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_seat_reservations_r0_c1" value="PK" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=center;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="t_seat_reservations_r0">
+          <mxGeometry width="54" height="26" as="geometry">
+            <mxRectangle width="54" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_seat_reservations_r0_c2" value="id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=12;fontStyle=5;fontColor=#0F172A;" vertex="1" parent="t_seat_reservations_r0">
+          <mxGeometry x="54" width="189" height="26" as="geometry">
+            <mxRectangle width="189" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_seat_reservations_r0_c3" value="INT" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#475569;" vertex="1" parent="t_seat_reservations_r0">
+          <mxGeometry x="243" width="112" height="26" as="geometry">
+            <mxRectangle width="112" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_seat_reservations_r1" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#FFFFFF;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#CBD5E1;" vertex="1" parent="t_seat_reservations">
+          <mxGeometry y="56" width="355" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_seat_reservations_r1_c1" value="FK" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=center;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="t_seat_reservations_r1">
+          <mxGeometry width="54" height="26" as="geometry">
+            <mxRectangle width="54" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_seat_reservations_r1_c2" value="booking_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=12;fontStyle=0;fontColor=#0F172A;" vertex="1" parent="t_seat_reservations_r1">
+          <mxGeometry x="54" width="189" height="26" as="geometry">
+            <mxRectangle width="189" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_seat_reservations_r1_c3" value="INT" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=0;fontColor=#475569;" vertex="1" parent="t_seat_reservations_r1">
+          <mxGeometry x="243" width="112" height="26" as="geometry">
+            <mxRectangle width="112" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_seat_reservations_r2" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#FFFFFF;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#CBD5E1;" vertex="1" parent="t_seat_reservations">
+          <mxGeometry y="82" width="355" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_seat_reservations_r2_c1" value="LFK" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=center;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#0284C7;" vertex="1" parent="t_seat_reservations_r2">
+          <mxGeometry width="54" height="26" as="geometry">
+            <mxRectangle width="54" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_seat_reservations_r2_c2" value="event_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=12;fontStyle=0;fontColor=#0F172A;" vertex="1" parent="t_seat_reservations_r2">
+          <mxGeometry x="54" width="189" height="26" as="geometry">
+            <mxRectangle width="189" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_seat_reservations_r2_c3" value="VARCHAR(50)" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=0;fontColor=#475569;" vertex="1" parent="t_seat_reservations_r2">
+          <mxGeometry x="243" width="112" height="26" as="geometry">
+            <mxRectangle width="112" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_seat_reservations_r3" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#FFFFFF;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#CBD5E1;" vertex="1" parent="t_seat_reservations">
+          <mxGeometry y="108" width="355" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_seat_reservations_r3_c1" value="" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=center;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="t_seat_reservations_r3">
+          <mxGeometry width="54" height="26" as="geometry">
+            <mxRectangle width="54" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_seat_reservations_r3_c2" value="seat_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=12;fontStyle=0;fontColor=#0F172A;" vertex="1" parent="t_seat_reservations_r3">
+          <mxGeometry x="54" width="189" height="26" as="geometry">
+            <mxRectangle width="189" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_seat_reservations_r3_c3" value="VARCHAR(50)" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=0;fontColor=#475569;" vertex="1" parent="t_seat_reservations_r3">
+          <mxGeometry x="243" width="112" height="26" as="geometry">
+            <mxRectangle width="112" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_seat_reservations_r4" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#FFFFFF;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#CBD5E1;" vertex="1" parent="t_seat_reservations">
+          <mxGeometry y="134" width="355" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_seat_reservations_r4_c1" value="" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=center;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="t_seat_reservations_r4">
+          <mxGeometry width="54" height="26" as="geometry">
+            <mxRectangle width="54" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_seat_reservations_r4_c2" value="status" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=12;fontStyle=0;fontColor=#0F172A;" vertex="1" parent="t_seat_reservations_r4">
+          <mxGeometry x="54" width="189" height="26" as="geometry">
+            <mxRectangle width="189" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_seat_reservations_r4_c3" value="VARCHAR(10)" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=0;fontColor=#475569;" vertex="1" parent="t_seat_reservations_r4">
+          <mxGeometry x="243" width="112" height="26" as="geometry">
+            <mxRectangle width="112" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_seat_reservations_r5" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#FFFFFF;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#CBD5E1;" vertex="1" parent="t_seat_reservations">
+          <mxGeometry y="160" width="355" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_seat_reservations_r5_c1" value="" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=center;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="t_seat_reservations_r5">
+          <mxGeometry width="54" height="26" as="geometry">
+            <mxRectangle width="54" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_seat_reservations_r5_c2" value="active_seat_key" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=12;fontStyle=0;fontColor=#0F172A;" vertex="1" parent="t_seat_reservations_r5">
+          <mxGeometry x="54" width="189" height="26" as="geometry">
+            <mxRectangle width="189" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_seat_reservations_r5_c3" value="VARCHAR(110)" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=0;fontColor=#475569;" vertex="1" parent="t_seat_reservations_r5">
+          <mxGeometry x="243" width="112" height="26" as="geometry">
+            <mxRectangle width="112" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_ticket_inventory" value="ticket_inventory" style="shape=table;startSize=30;container=1;collapsible=1;childLayout=tableLayout;fixedRows=1;rowLines=1;fontStyle=1;align=center;resizeLast=1;html=1;fillColor=#E2E8F0;fontColor=#0F172A;strokeColor=#64748B;fontFamily=Arial;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="70" y="345" width="350" height="186" as="geometry" />
+        </mxCell>
+        <mxCell id="t_ticket_inventory_r0" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#FFFFFF;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#64748B;" vertex="1" parent="t_ticket_inventory">
+          <mxGeometry y="30" width="350" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_ticket_inventory_r0_c1" value="PK" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=center;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="t_ticket_inventory_r0">
+          <mxGeometry width="54" height="26" as="geometry">
+            <mxRectangle width="54" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_ticket_inventory_r0_c2" value="id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=12;fontStyle=5;fontColor=#0F172A;" vertex="1" parent="t_ticket_inventory_r0">
+          <mxGeometry x="54" width="184" height="26" as="geometry">
+            <mxRectangle width="184" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_ticket_inventory_r0_c3" value="INT" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#475569;" vertex="1" parent="t_ticket_inventory_r0">
+          <mxGeometry x="238" width="112" height="26" as="geometry">
+            <mxRectangle width="112" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_ticket_inventory_r1" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#FFFFFF;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#CBD5E1;" vertex="1" parent="t_ticket_inventory">
+          <mxGeometry y="56" width="350" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_ticket_inventory_r1_c1" value="LFK" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=center;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#0284C7;" vertex="1" parent="t_ticket_inventory_r1">
+          <mxGeometry width="54" height="26" as="geometry">
+            <mxRectangle width="54" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_ticket_inventory_r1_c2" value="event_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=12;fontStyle=0;fontColor=#0F172A;" vertex="1" parent="t_ticket_inventory_r1">
+          <mxGeometry x="54" width="184" height="26" as="geometry">
+            <mxRectangle width="184" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_ticket_inventory_r1_c3" value="VARCHAR(50)" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=0;fontColor=#475569;" vertex="1" parent="t_ticket_inventory_r1">
+          <mxGeometry x="238" width="112" height="26" as="geometry">
+            <mxRectangle width="112" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_ticket_inventory_r2" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#FFFFFF;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#CBD5E1;" vertex="1" parent="t_ticket_inventory">
+          <mxGeometry y="82" width="350" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_ticket_inventory_r2_c1" value="LFK" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=center;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#0284C7;" vertex="1" parent="t_ticket_inventory_r2">
+          <mxGeometry width="54" height="26" as="geometry">
+            <mxRectangle width="54" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_ticket_inventory_r2_c2" value="ticket_type_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=12;fontStyle=0;fontColor=#0F172A;" vertex="1" parent="t_ticket_inventory_r2">
+          <mxGeometry x="54" width="184" height="26" as="geometry">
+            <mxRectangle width="184" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_ticket_inventory_r2_c3" value="VARCHAR(50)" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=0;fontColor=#475569;" vertex="1" parent="t_ticket_inventory_r2">
+          <mxGeometry x="238" width="112" height="26" as="geometry">
+            <mxRectangle width="112" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_ticket_inventory_r3" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#FFFFFF;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#CBD5E1;" vertex="1" parent="t_ticket_inventory">
+          <mxGeometry y="108" width="350" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_ticket_inventory_r3_c1" value="" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=center;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="t_ticket_inventory_r3">
+          <mxGeometry width="54" height="26" as="geometry">
+            <mxRectangle width="54" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_ticket_inventory_r3_c2" value="total_quantity" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=12;fontStyle=0;fontColor=#0F172A;" vertex="1" parent="t_ticket_inventory_r3">
+          <mxGeometry x="54" width="184" height="26" as="geometry">
+            <mxRectangle width="184" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_ticket_inventory_r3_c3" value="INT" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=0;fontColor=#475569;" vertex="1" parent="t_ticket_inventory_r3">
+          <mxGeometry x="238" width="112" height="26" as="geometry">
+            <mxRectangle width="112" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_ticket_inventory_r4" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#FFFFFF;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#CBD5E1;" vertex="1" parent="t_ticket_inventory">
+          <mxGeometry y="134" width="350" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_ticket_inventory_r4_c1" value="" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=center;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="t_ticket_inventory_r4">
+          <mxGeometry width="54" height="26" as="geometry">
+            <mxRectangle width="54" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_ticket_inventory_r4_c2" value="held_quantity" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=12;fontStyle=0;fontColor=#0F172A;" vertex="1" parent="t_ticket_inventory_r4">
+          <mxGeometry x="54" width="184" height="26" as="geometry">
+            <mxRectangle width="184" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_ticket_inventory_r4_c3" value="INT" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=0;fontColor=#475569;" vertex="1" parent="t_ticket_inventory_r4">
+          <mxGeometry x="238" width="112" height="26" as="geometry">
+            <mxRectangle width="112" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_ticket_inventory_r5" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#FFFFFF;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#CBD5E1;" vertex="1" parent="t_ticket_inventory">
+          <mxGeometry y="160" width="350" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_ticket_inventory_r5_c1" value="" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=center;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="t_ticket_inventory_r5">
+          <mxGeometry width="54" height="26" as="geometry">
+            <mxRectangle width="54" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_ticket_inventory_r5_c2" value="sold_quantity" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;strokeColor=#CBD5E1;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=12;fontStyle=0;fontColor=#0F172A;" vertex="1" parent="t_ticket_inventory_r5">
+          <mxGeometry x="54" width="184" height="26" as="geometry">
+            <mxRectangle width="184" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_ticket_inventory_r5_c3" value="INT" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;fontFamily=Arial;fontSize=11;fontStyle=0;fontColor=#475569;" vertex="1" parent="t_ticket_inventory_r5">
+          <mxGeometry x="238" width="112" height="26" as="geometry">
+            <mxRectangle width="112" height="26" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_bk_items" edge="1" parent="1" source="t_bookings_r0" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;startArrow=ERmandOne;startFill=0;endArrow=ERmany;endFill=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="t_booking_items_r1" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_bk_seat" edge="1" parent="1" source="t_bookings_r0" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;startArrow=ERmandOne;startFill=0;endArrow=ERzeroToMany;endFill=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="t_seat_reservations_r1" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="455" y="148" />
+              <mxPoint x="455" y="394" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
