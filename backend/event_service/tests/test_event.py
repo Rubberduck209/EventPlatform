@@ -70,6 +70,30 @@ class TestEventService(unittest.TestCase):
         )
         self.assertEqual(created.status.value, "DRAFT")
 
+        # Tạo tối thiểu 1 khu vực và 1 loại vé trước khi công bố sự kiện (ràng buộc kinh doanh)
+        zone = create_event_zone(
+            event_id=created.id,
+            payload=ZoneCreateRequest(
+                name="Khu Fanzone",
+                zone_type="STANDING",
+                total_capacity=200,
+            ),
+            current_user=self.organizer,
+            db=self.db,
+        )
+        create_ticket_type(
+            event_id=created.id,
+            payload=TicketTypeCreateRequest(
+                zone_id=zone.id,
+                name="Vé Phổ thông",
+                total_quantity=200,
+                max_per_order=4,
+                base_price=150000,
+            ),
+            current_user=self.organizer,
+            db=self.db,
+        )
+
         # Chuyển sang PUBLISHED -> kích hoạt thông báo qua mail.py
         published = update_event_status(
             event_id=created.id,

@@ -371,6 +371,12 @@ INSERT INTO `payments` (`id`, `payment_code`, `booking_id`, `customer_id`, `amou
 INSERT INTO `payment_refunds` (`id`, `payment_id`, `booking_id`, `refund_amount`, `reason`, `status`, `gateway_refund_id`, `processed_at`) VALUES
 (1, 4, 104, 300000.00, 'Khách hàng yêu cầu hủy vé ghế C02 theo chính sách sự kiện.', 'SUCCESS', 'VNP-REF-20270504-9901', DATE_SUB(NOW(), INTERVAL 3 DAY));
 
+INSERT INTO `idempotency_records` (`id`, `idempotency_key`, `handler_name`, `request_hash`, `response_body`, `status`, `expires_at`) VALUES
+(1, 'seed-idem-key-pay-101', 'create_payment_session', 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2', '{"payment_id": 1, "payment_code": "PAY-20270501-8931", "amount": 650000.0}', 'COMPLETED', DATE_ADD(NOW(), INTERVAL 7 DAY)),
+(2, 'vnpay_ipn:PAY-20270501-8931', 'vnpay_ipn_webhook', 'b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3', '{"RspCode": "00", "Message": "Confirm Success"}', 'COMPLETED', DATE_ADD(NOW(), INTERVAL 7 DAY)),
+(3, 'seed-idem-key-pay-103', 'create_payment_session', 'c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4', '{"payment_id": 3, "payment_code": "PAY-20270503-7721", "amount": 450000.0}', 'COMPLETED', DATE_ADD(NOW(), INTERVAL 7 DAY)),
+(4, 'seed-idem-key-pay-105', 'create_payment_session', 'd4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5', '{"payment_id": 5, "payment_code": "PAY-20270505-5542", "amount": 50000.0}', 'COMPLETED', DATE_ADD(NOW(), INTERVAL 7 DAY));
+
 
 -- ==============================================================================
 -- 4. BOOKING SERVICE DATABASE (Chuẩn mô hình Booking Service Port 8003)
@@ -554,35 +560,54 @@ DROP TABLE IF EXISTS `notifications`;
 DROP TABLE IF EXISTS `notification_templates`;
 
 CREATE TABLE `notification_templates` (
-    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `id` INT NOT NULL AUTO_INCREMENT,
     `template_code` VARCHAR(50) NOT NULL,
-    `channel` ENUM('EMAIL', 'SMS', 'IN_APP') NOT NULL DEFAULT 'EMAIL',
+    `channel` VARCHAR(10) NOT NULL DEFAULT 'EMAIL',
     `subject_template` VARCHAR(255) NOT NULL,
     `body_template` LONGTEXT NOT NULL,
-    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_template_code_channel` (`template_code`, `channel`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `notifications` (
-    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    `recipient_user_id` BIGINT UNSIGNED NOT NULL,
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `dedupe_key` VARCHAR(120) DEFAULT NULL,
+    `recipient_user_id` VARCHAR(50) DEFAULT NULL,
     `recipient_destination` VARCHAR(191) NOT NULL,
-    `channel` ENUM('EMAIL', 'SMS', 'IN_APP') NOT NULL DEFAULT 'EMAIL',
+    `channel` VARCHAR(10) NOT NULL DEFAULT 'EMAIL',
     `template_code` VARCHAR(50) NOT NULL,
     `rendered_subject` VARCHAR(255) NOT NULL,
     `rendered_content` LONGTEXT NOT NULL,
-    `event_reference_id` BIGINT UNSIGNED DEFAULT NULL,
-    `status` ENUM('PENDING', 'SENT', 'FAILED') NOT NULL DEFAULT 'PENDING',
-    `retry_count` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `event_reference_id` VARCHAR(50) DEFAULT NULL,
+    `status` VARCHAR(15) NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING, PROCESSING, SENT, FAILED',
+    `retry_count` INT NOT NULL DEFAULT 0,
+    `next_retry_at` DATETIME DEFAULT NULL,
     `error_log` TEXT DEFAULT NULL,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `sent_at` DATETIME DEFAULT NULL,
-    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
-    KEY `idx_noti_status_retry` (`status`, `retry_count`),
+    UNIQUE KEY `uk_noti_dedupe_key` (`dedupe_key`),
+    KEY `idx_noti_status_next_retry` (`status`, `next_retry_at`),
     KEY `idx_noti_recipient` (`recipient_user_id`)
 ) ENGINE=InnoDB;
+
+-- Dữ liệu mẫu (Seed Data) cho Notification Service (Mẫu Email & Lịch sử thông báo đã gửi)
+INSERT INTO `notification_templates` (`id`, `template_code`, `channel`, `subject_template`, `body_template`) VALUES
+(1, 'BOOKING_HELD', 'EMAIL', '[{{ app_name }}] Đơn #{{ booking_id }} đang giữ chỗ, thanh toán trước {{ expires_at }}', '<p>Xin chào <b>{{ user_name }}</b>, bạn đã giữ chỗ thành công cho <b>{{ event_title }}</b> ({{ seats_text }} - {{ total_amount | vnd }}).</p>'),
+(2, 'PAYMENT_SUCCESS', 'EMAIL', '[{{ app_name }}] Thanh toán thành công đơn #{{ booking_id }}', '<p>Xin chào <b>{{ user_name }}</b>, thanh toán {{ payment_code }} ({{ amount | vnd }}) cho đơn #{{ booking_id }} đã thành công.</p>'),
+(3, 'TICKET_ISSUED', 'EMAIL', '[{{ app_name }}] Vé điện tử của bạn cho {{ event_title }}', '<p>Xin chào <b>{{ user_name }}</b>, vé điện tử QR cho <b>{{ event_title }}</b> đã được phát hành.</p>'),
+(4, 'EVENT_TIME_CHANGED', 'EMAIL', '[{{ app_name }}] {{ event_title }} đổi lịch diễn', '<p>Xin chào <b>{{ user_name }}</b>, sự kiện <b>{{ event_title }}</b> đã đổi lịch từ {{ old_start }} sang {{ new_start }}.</p>'),
+(5, 'EVENT_CANCELLED', 'EMAIL', '[{{ app_name }}] {{ event_title }} đã bị hủy', '<p>Xin chào <b>{{ user_name }}</b>, sự kiện <b>{{ event_title }}</b> đã bị hủy. Lý do: {{ reason }}.</p>'),
+(6, 'PAYMENT_REFUNDED', 'EMAIL', '[{{ app_name }}] Hoàn tiền đơn #{{ booking_id }}', '<p>Xin chào <b>{{ user_name }}</b>, đơn #{{ booking_id }} đã được hoàn tiền {{ refund_amount | vnd }}. Lý do: {{ reason }}.</p>');
+
+INSERT INTO `notifications` (`id`, `dedupe_key`, `recipient_user_id`, `recipient_destination`, `channel`, `template_code`, `rendered_subject`, `rendered_content`, `event_reference_id`, `status`, `retry_count`, `sent_at`, `created_at`) VALUES
+(1, 'BOOKING_HELD:101', '3', 'customer1@gmail.com', 'EMAIL', 'BOOKING_HELD', '[EventHub] Đơn #101 đang giữ chỗ, thanh toán trước 14:30', '<p>Xin chào <b>Nguyễn Văn An</b>, bạn đã giữ chỗ thành công cho <b>TDTU Music Festival 2027</b> (Ghế A01, Vé Đứng Fanzone x1 - 650.000 đ).</p>', '101', 'SENT', 0, DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY)),
+(2, 'TICKET_ISSUED:101', '3', 'customer1@gmail.com', 'EMAIL', 'TICKET_ISSUED', '[EventHub] Vé điện tử của bạn cho TDTU Music Festival 2027', '<p>Xin chào <b>Nguyễn Văn An</b>, vé điện tử QR (<b>TK-2027-AN-VIP01</b>, <b>TK-2027-AN-FAN01</b>) cho <b>TDTU Music Festival 2027</b> đã sẵn sàng.</p>', '101', 'SENT', 0, DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY)),
+(3, 'TICKET_ISSUED:103', '4', 'customer2@gmail.com', 'EMAIL', 'TICKET_ISSUED', '[EventHub] Vé điện tử của bạn cho TDTU Music Festival 2027', '<p>Xin chào <b>Trần Thị Bích</b>, vé điện tử QR (<b>TK-2027-BICH-VIP02</b> - Ghế B01) cho <b>TDTU Music Festival 2027</b> đã sẵn sàng.</p>', '103', 'SENT', 0, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY)),
+(4, 'PAYMENT_REFUNDED:104', '3', 'customer1@gmail.com', 'EMAIL', 'PAYMENT_REFUNDED', '[EventHub] Hoàn tiền đơn #104', '<p>Xin chào <b>Nguyễn Văn An</b>, đơn #104 đã được hoàn tiền <b>300.000 đ</b>. Lý do: Khách hàng yêu cầu hủy vé ghế C02 theo chính sách sự kiện.</p>', '104', 'SENT', 0, DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5, 'TICKET_ISSUED:105', '5', 'customer3@tdtu.edu.vn', 'EMAIL', 'TICKET_ISSUED', '[EventHub] Vé điện tử của bạn cho AI & Cloud Microservices Summit 2027', '<p>Xin chào <b>Lê Hoàng Nam</b>, vé điện tử QR (<b>TK-2027-NAM-STU01</b> - Ghế A01) cho <b>AI & Cloud Microservices Summit 2027</b> đã sẵn sàng.</p>', '105', 'SENT', 0, DATE_SUB(NOW(), INTERVAL 12 HOUR), DATE_SUB(NOW(), INTERVAL 12 HOUR));
 
 
 -- ==============================================================================
@@ -596,43 +621,63 @@ DROP TABLE IF EXISTS `daily_sales_stats`;
 DROP TABLE IF EXISTS `event_sales_summaries`;
 
 CREATE TABLE `event_sales_summaries` (
-    `event_id` BIGINT UNSIGNED NOT NULL,
-    `organizer_id` BIGINT UNSIGNED NOT NULL,
-    `total_seats_capacity` INT UNSIGNED NOT NULL DEFAULT 0,
-    `total_tickets_reserved` INT UNSIGNED NOT NULL DEFAULT 0,
-    `total_tickets_sold` INT UNSIGNED NOT NULL DEFAULT 0,
-    `total_tickets_checked_in` INT UNSIGNED NOT NULL DEFAULT 0,
+    `event_id` VARCHAR(50) NOT NULL,
+    `organizer_id` VARCHAR(50) NOT NULL DEFAULT '0',
+    `total_seats_capacity` INT NOT NULL DEFAULT 0,
+    `total_tickets_reserved` INT NOT NULL DEFAULT 0,
+    `total_tickets_sold` INT NOT NULL DEFAULT 0,
+    `total_tickets_checked_in` INT NOT NULL DEFAULT 0,
     `gross_revenue` DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
     `total_refunded_amount` DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
     `net_revenue` DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
     `last_event_time` DATETIME DEFAULT NULL,
-    `last_updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `last_updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`event_id`),
     KEY `idx_summary_organizer` (`organizer_id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `daily_sales_stats` (
-    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    `event_id` BIGINT UNSIGNED NOT NULL,
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `event_id` VARCHAR(50) NOT NULL,
     `stat_date` DATE NOT NULL,
-    `tickets_sold_count` INT UNSIGNED NOT NULL DEFAULT 0,
+    `tickets_sold_count` INT NOT NULL DEFAULT 0,
     `daily_revenue` DECIMAL(14, 2) NOT NULL DEFAULT 0.00,
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uk_event_daily_stat` (`event_id`, `stat_date`)
+    UNIQUE KEY `uk_event_daily_stat` (`event_id`, `stat_date`),
+    KEY `idx_daily_event` (`event_id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `settlement_reports` (
-    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `id` INT NOT NULL AUTO_INCREMENT,
     `settlement_code` VARCHAR(50) NOT NULL,
-    `event_id` BIGINT UNSIGNED NOT NULL,
-    `organizer_id` BIGINT UNSIGNED NOT NULL,
+    `event_id` VARCHAR(50) NOT NULL,
+    `organizer_id` VARCHAR(50) NOT NULL DEFAULT '0',
     `gross_sales` DECIMAL(15, 2) NOT NULL,
     `platform_fee_percent` DECIMAL(5, 2) NOT NULL DEFAULT 5.00,
     `platform_fee_amount` DECIMAL(15, 2) NOT NULL,
     `payout_amount` DECIMAL(15, 2) NOT NULL,
-    `status` ENUM('PENDING', 'APPROVED', 'TRANSFERRED', 'REJECTED') NOT NULL DEFAULT 'PENDING',
+    `status` VARCHAR(20) NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING, APPROVED, TRANSFERRED, REJECTED',
     `settled_at` DATETIME DEFAULT NULL,
-    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uk_settle_event` (`event_id`)
+    UNIQUE KEY `uk_settle_code` (`settlement_code`),
+    UNIQUE KEY `uk_settle_event` (`event_id`),
+    KEY `idx_settle_organizer` (`organizer_id`)
 ) ENGINE=InnoDB;
+
+-- Dữ liệu mẫu (Seed Data) cho Reporting Service (Tổng hợp doanh thu, thống kê theo ngày & đối soát 5%)
+INSERT INTO `event_sales_summaries` (`event_id`, `organizer_id`, `total_seats_capacity`, `total_tickets_reserved`, `total_tickets_sold`, `total_tickets_checked_in`, `gross_revenue`, `total_refunded_amount`, `net_revenue`, `last_event_time`) VALUES
+('1', '6', 530, 1, 3, 1, 1100000.00, 300000.00, 800000.00, NOW()),
+('2', '6', 30, 0, 1, 0, 50000.00, 0.00, 50000.00, NOW()),
+('4', '6', 200, 0, 150, 142, 30000000.00, 0.00, 30000000.00, DATE_SUB(NOW(), INTERVAL 10 DAY));
+
+INSERT INTO `daily_sales_stats` (`id`, `event_id`, `stat_date`, `tickets_sold_count`, `daily_revenue`) VALUES
+(1, '1', DATE_SUB(CURDATE(), INTERVAL 2 DAY), 2, 650000.00),
+(2, '1', DATE_SUB(CURDATE(), INTERVAL 1 DAY), 1, 450000.00),
+(3, '2', CURDATE(), 1, 50000.00),
+(4, '4', DATE_SUB(CURDATE(), INTERVAL 12 DAY), 150, 30000000.00);
+
+INSERT INTO `settlement_reports` (`id`, `settlement_code`, `event_id`, `organizer_id`, `gross_sales`, `platform_fee_percent`, `platform_fee_amount`, `payout_amount`, `status`, `settled_at`, `created_at`) VALUES
+(1, 'STL-1-TDTU27', '1', '6', 800000.00, 5.00, 40000.00, 760000.00, 'PENDING', NULL, NOW()),
+(2, 'STL-2-AISUM27', '2', '6', 50000.00, 5.00, 2500.00, 47500.00, 'PENDING', NULL, NOW()),
+(3, 'STL-4-ACOUSTIC26', '4', '6', 30000000.00, 5.00, 1500000.00, 28500000.00, 'TRANSFERRED', DATE_SUB(NOW(), INTERVAL 8 DAY), DATE_SUB(NOW(), INTERVAL 9 DAY));

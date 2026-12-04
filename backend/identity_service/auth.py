@@ -14,7 +14,7 @@ from db import get_db
 from model import User, UserRole, UserStatus
 
 # Cấu hình bảo mật từ biến môi trường (1 phiên đăng nhập tối đa 2 tiếng = 120 phút)
-SECRET_KEY = os.getenv("JWT_SECRET_KEY", "super_secret_jwt_key_identity_service_2027_soa_tdtu")
+SECRET_KEY = os.getenv("JWT_SECRET_KEY", "super_secret_jwt_key_identity_service_2027_soa_tdtu").rstrip("`")
 ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
 ACCESS_TOKEN_EXPIRE_MINUTES = min(int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "120")), 120)
 MOCK_GOOGLE_OAUTH = os.getenv("MOCK_GOOGLE_OAUTH", "true").lower() == "true"

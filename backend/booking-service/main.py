@@ -1,3 +1,6 @@
+from dotenv import load_dotenv
+load_dotenv()
+
 import sys
 if sys.platform == "win32":
     import asyncio
@@ -12,12 +15,13 @@ if sys.platform == "win32":
 
 import asyncio
 import os
+import secrets
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from decimal import Decimal
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException, Depends
+from fastapi import FastAPI, HTTPException, Depends, Header
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError, OperationalError
@@ -35,22 +39,42 @@ AUTO_RELEASE_SECONDS = 30
 # Giới hạn số vé tối đa mỗi đơn theo loại vé (đề bài: vé Student tối đa 4 vé/đơn)
 MAX_PER_ORDER = {"STUDENT": 4}
 
+IDENTITY_SERVICE_URL = os.getenv("IDENTITY_SERVICE_URL", "http://localhost:8001").rstrip("/")
+EVENT_SERVICE_URL = os.getenv("EVENT_SERVICE_URL", "http://localhost:8002").rstrip("/")
 TICKET_SERVICE_URL = os.getenv("TICKET_SERVICE_URL", "http://localhost:8005").rstrip("/")
-INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "f26c8942b5fc04b2bec53437a0c1c9c42b6a9fbc2a363c5b")
+INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "")
+NOTIFICATION_SERVICE_URL = os.getenv("NOTIFICATION_SERVICE_URL", "http://localhost:8006").rstrip("/")
+
+
+def require_internal_key(x_internal_key: str = Header(default="")):
+    if not INTERNAL_API_KEY or not secrets.compare_digest(
+        x_internal_key.encode("utf-8"), INTERNAL_API_KEY.encode("utf-8")
+    ):
+        raise HTTPException(status_code=401, detail="Thiếu hoặc sai khóa nội bộ!")
+
+
+def lookup_user_contact(db: Session, user_id: str) -> tuple[Optional[str], str]:
+    """Lấy email và tên khách hàng từ Identity Service qua REST nội bộ (Database-per-Service)."""
+    try:
+        import requests
+        resp = requests.get(
+            f"{IDENTITY_SERVICE_URL}/internal/users/{user_id}",
+            headers={"x-internal-key": INTERNAL_API_KEY},
+            timeout=3,
+        )
+        if resp.status_code == 200:
+            data = resp.json() or {}
+            email = data.get("email")
+            full_name = str(data.get("full_name") or "").strip() or f"Khách hàng #{user_id}"
+            return (email, full_name)
+    except Exception:
+        pass
+    return (None, f"Khách hàng #{user_id}")
 
 
 def lookup_owner_name(db: Session, user_id: str) -> str:
-    try:
-        from sqlalchemy import text
-        row = db.execute(
-            text("SELECT full_name FROM identity_db.users WHERE id = :uid LIMIT 1"),
-            {"uid": user_id},
-        ).fetchone()
-        if row and row[0]:
-            return str(row[0])
-    except Exception:
-        pass
-    return f"Khách hàng #{user_id}"
+    _, full_name = lookup_user_contact(db, user_id)
+    return full_name
 
 
 def issue_tickets_for_booking(db: Session, booking_id: int, owner_name: Optional[str] = None):
@@ -104,6 +128,89 @@ def cancel_tickets_for_booking(booking_id: int):
                     )
     except Exception as e:
         print(f"[Booking->Ticket] Không thể hủy vé của đơn #{booking_id}: {e}")
+
+def ensure_standing_inventory_seeded(db: Session, event_id: str, ticket_type_id: str) -> None:
+    """Nếu ticket_inventory chưa có dòng của loại vé đứng này, tự đồng bộ total_quantity từ Event Service."""
+    exists = (
+        db.query(TicketInventory.id)
+        .filter(
+            TicketInventory.event_id == event_id,
+            TicketInventory.ticket_type_id == ticket_type_id,
+        )
+        .first()
+    )
+    if exists:
+        return
+    try:
+        import requests
+        resp = requests.get(
+            f"{EVENT_SERVICE_URL}/api/v1/events/{event_id}/ticket-types",
+            timeout=3,
+        )
+        if resp.status_code == 200:
+            for tt in resp.json() or []:
+                if str(tt.get("id")) == str(ticket_type_id):
+                    total_qty = int(tt.get("total_quantity") or 0)
+                    if total_qty > 0:
+                        db.add(
+                            TicketInventory(
+                                event_id=str(event_id),
+                                ticket_type_id=str(ticket_type_id),
+                                total_quantity=total_qty,
+                                held_quantity=0,
+                                sold_quantity=0,
+                            )
+                        )
+                        db.flush()
+                    break
+    except Exception:
+        pass
+
+
+def lookup_event_title(db: Session, event_id: str) -> str:
+    """Lấy tên sự kiện qua REST từ Event Service (endpoint công khai /api/v1/events/{id})."""
+    try:
+        import requests
+        resp = requests.get(
+            f"{EVENT_SERVICE_URL}/api/v1/events/{event_id}",
+            timeout=3,
+        )
+        if resp.status_code == 200:
+            title = (resp.json() or {}).get("title")
+            if title:
+                return str(title)
+    except Exception:
+        pass
+    return f"Sự kiện #{event_id}"
+
+
+def send_notification(
+    template_code: str,
+    recipient_email: Optional[str],
+    recipient_user_id: str,
+    event_reference_id: str,
+    dedupe_key: str,
+    variables: dict,
+):
+    if not recipient_email:
+        return
+    try:
+        import requests
+        requests.post(
+            f"{NOTIFICATION_SERVICE_URL}/api/v1/notifications/send",
+            headers={"x-internal-key": INTERNAL_API_KEY},
+            json={
+                "template_code": template_code,
+                "recipient_email": recipient_email,
+                "recipient_user_id": str(recipient_user_id),
+                "event_reference_id": str(event_reference_id),
+                "dedupe_key": dedupe_key,
+                "variables": variables,
+            },
+            timeout=3,
+        )
+    except Exception as e:
+        print(f"[Booking->Notification] Không gửi được {template_code}: {e}")
 
 
 # ---------- Schemas (dữ liệu client gửi lên) ----------
@@ -213,8 +320,51 @@ async def auto_release_loop():
             print("[auto-release] Lỗi:", e)
 
 
+def seed_initial_booking_data(db: Session):
+    """Khởi tạo dữ liệu tồn kho và đơn hàng mẫu cho `booking_db` nếu đang trống."""
+    if db.query(TicketInventory).count() == 0:
+        db.add_all([
+            TicketInventory(event_id="1", ticket_type_id="1", total_quantity=16, held_quantity=0, sold_quantity=2),
+            TicketInventory(event_id="1", ticket_type_id="2", total_quantity=14, held_quantity=1, sold_quantity=0),
+            TicketInventory(event_id="1", ticket_type_id="3", total_quantity=300, held_quantity=0, sold_quantity=1),
+            TicketInventory(event_id="1", ticket_type_id="4", total_quantity=200, held_quantity=0, sold_quantity=0),
+            TicketInventory(event_id="2", ticket_type_id="5", total_quantity=20, held_quantity=0, sold_quantity=0),
+            TicketInventory(event_id="2", ticket_type_id="6", total_quantity=10, held_quantity=0, sold_quantity=1),
+        ])
+        db.commit()
+
+    if db.query(Booking).count() == 0:
+        now = now_vn()
+        b101 = Booking(id=101, user_id="3", event_id="1", status="CONFIRMED", total_amount=Decimal("650000.00"), created_at=now - timedelta(days=2), expires_at=now - timedelta(days=2) + timedelta(minutes=10))
+        b102 = Booking(id=102, user_id="3", event_id="1", status="PENDING_PAYMENT", total_amount=Decimal("300000.00"), created_at=now, expires_at=now + timedelta(minutes=10))
+        b103 = Booking(id=103, user_id="4", event_id="1", status="CONFIRMED", total_amount=Decimal("450000.00"), created_at=now - timedelta(days=1), expires_at=now - timedelta(days=1) + timedelta(minutes=10))
+        b104 = Booking(id=104, user_id="3", event_id="1", status="CANCELLED", total_amount=Decimal("300000.00"), created_at=now - timedelta(days=3), expires_at=now - timedelta(days=3) + timedelta(minutes=10))
+        b105 = Booking(id=105, user_id="5", event_id="2", status="CONFIRMED", total_amount=Decimal("50000.00"), created_at=now - timedelta(hours=12), expires_at=now - timedelta(hours=12) + timedelta(minutes=10))
+        db.add_all([b101, b102, b103, b104, b105])
+        db.flush()
+        db.add_all([
+            BookingItem(booking_id=101, ticket_type_id="1", seat_id="A01", quantity=1, unit_price=Decimal("450000.00")),
+            BookingItem(booking_id=101, ticket_type_id="3", seat_id=None, quantity=1, unit_price=Decimal("200000.00")),
+            BookingItem(booking_id=102, ticket_type_id="2", seat_id="C01", quantity=1, unit_price=Decimal("300000.00")),
+            BookingItem(booking_id=103, ticket_type_id="1", seat_id="B01", quantity=1, unit_price=Decimal("450000.00")),
+            BookingItem(booking_id=104, ticket_type_id="2", seat_id="C02", quantity=1, unit_price=Decimal("300000.00")),
+            BookingItem(booking_id=105, ticket_type_id="6", seat_id="A01", quantity=1, unit_price=Decimal("50000.00")),
+            SeatReservation(event_id="1", seat_id="A01", booking_id=101, status="SOLD"),
+            SeatReservation(event_id="1", seat_id="C01", booking_id=102, status="HELD"),
+            SeatReservation(event_id="1", seat_id="B01", booking_id=103, status="SOLD"),
+            SeatReservation(event_id="1", seat_id="C02", booking_id=104, status="RELEASED"),
+            SeatReservation(event_id="2", seat_id="A01", booking_id=105, status="SOLD"),
+        ])
+        db.commit()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    with SessionLocal() as db:
+        try:
+            seed_initial_booking_data(db)
+        except Exception:
+            db.rollback()
     task = asyncio.create_task(auto_release_loop())
     yield
     task.cancel()
@@ -278,6 +428,8 @@ def hold(req: HoldRequest, db: Session = Depends(get_db)):
                 ))
                 db.flush()
             else:
+                # Tự đồng bộ tồn kho vé đứng từ Event Service nếu là sự kiện/hạng vé mới tạo
+                ensure_standing_inventory_seeded(db, req.event_id, item.ticket_type_id)
                 # Vé đứng: 1 câu UPDATE nguyên tử, chỉ cộng khi còn đủ chỗ
                 updated = db.query(TicketInventory).filter(
                     TicketInventory.event_id == req.event_id,
@@ -305,6 +457,27 @@ def hold(req: HoldRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=409, detail="Hệ thống đang bận, vui lòng thử lại!")
 
     db.refresh(booking)
+    email, user_name = lookup_user_contact(db, req.user_id)
+    event_title = lookup_event_title(db, req.event_id)
+    seats_text = ", ".join(
+        i.seat_id if i.seat_id else f"{i.ticket_type_id} x{i.quantity}"
+        for i in items
+    )
+    send_notification(
+        template_code="BOOKING_HELD",
+        recipient_email=email,
+        recipient_user_id=req.user_id,
+        event_reference_id=str(booking.id),
+        dedupe_key=f"BOOKING_HELD:{booking.id}",
+        variables={
+            "user_name": user_name,
+            "event_title": event_title,
+            "booking_id": booking.id,
+            "seats_text": seats_text,
+            "total_amount": float(booking.total_amount),
+            "expires_at": booking.expires_at.strftime("%H:%M %d/%m/%Y"),
+        },
+    )
     return {
         "status": "success",
         "message": f"Giữ chỗ thành công trong {HOLD_MINUTES} phút.",
@@ -409,8 +582,8 @@ def booking_to_dict(b: Booking) -> dict:
 
 
 # 5. Nhận kết quả thanh toán từ Payment Service
-@app.put("/bookings/{booking_id}/status")
-@app.put("/api/v1/bookings/{booking_id}/status")
+@app.put("/bookings/{booking_id}/status", dependencies=[Depends(require_internal_key)])
+@app.put("/api/v1/bookings/{booking_id}/status", dependencies=[Depends(require_internal_key)])
 def update_booking_status(booking_id: int, status: PaymentResult, db: Session = Depends(get_db)):
     now = now_vn()
 
@@ -466,6 +639,20 @@ def update_booking_status(booking_id: int, status: PaymentResult, db: Session = 
                 )
             db.commit()
             cancel_tickets_for_booking(booking_id)
+            email, user_name = lookup_user_contact(db, str(booking.user_id))
+            send_notification(
+                template_code="PAYMENT_REFUNDED",
+                recipient_email=email,
+                recipient_user_id=str(booking.user_id),
+                event_reference_id=str(booking.id),
+                dedupe_key=f"PAYMENT_REFUNDED:{booking.id}",
+                variables={
+                    "user_name": user_name,
+                    "booking_id": booking.id,
+                    "refund_amount": float(booking.total_amount),
+                    "reason": "Đơn hàng đã được hủy và hoàn tiền",
+                },
+            )
             return {"status": "success", "message": "Đã hủy đơn hoàn tiền, trả ghế và vô hiệu hóa vé QR."}
 
     # Thanh toán đến trễ: đơn đã hết hạn -> trả ghế/vé về kho, báo cần hoàn tiền
@@ -540,7 +727,20 @@ def list_user_bookings(user_id: str, db: Session = Depends(get_db)):
     return [booking_to_dict(b) for b in bookings]
 
 
-# 9. Đảm bảo đơn đã CONFIRMED được phát hành vé điện tử bên Ticket Service (Idempotent)
+# 9. Xem danh sách đơn hàng của một sự kiện (phục vụ hoàn tiền theo sự kiện hoặc đối soát)
+@app.get("/bookings/events/{event_id}")
+def list_event_bookings(event_id: str, db: Session = Depends(get_db)):
+    expire_pending_bookings(db, event_id=event_id)
+    bookings = (
+        db.query(Booking)
+        .filter(Booking.event_id == str(event_id))
+        .order_by(Booking.id.desc())
+        .all()
+    )
+    return [booking_to_dict(b) for b in bookings]
+
+
+# 10. Đảm bảo đơn đã CONFIRMED được phát hành vé điện tử bên Ticket Service (Idempotent)
 @app.post("/bookings/{booking_id}/ensure-tickets")
 def ensure_booking_tickets(
     booking_id: int, owner_name: Optional[str] = None, db: Session = Depends(get_db)
