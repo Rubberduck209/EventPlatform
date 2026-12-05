@@ -1,0 +1,272 @@
+services:
+  # ============================================================================
+  # DATABASE (MySQL 8.0 - 7 logical databases from schema.sql)
+  # Connect via MySQL Workbench: Host 127.0.0.1 | Port 3307 | User root | Pass 12345678
+  # ============================================================================
+  mysql:
+    image: mysql:8.0
+    container_name: eventhub-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-12345678}
+      TZ: Asia/Ho_Chi_Minh
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --skip-character-set-client-handshake
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+    networks:
+      - eventhub-net
+
+  # ============================================================================
+  # 1. IDENTITY SERVICE (Port 8001)
+  # ============================================================================
+  identity-service:
+    build:
+      context: ./backend/identity_service
+      dockerfile: Dockerfile
+    container_name: eventhub-identity
+    restart: unless-stopped
+    env_file:
+      - ./backend/identity_service/.env
+    environment:
+      DATABASE_URL: mysql+pymysql://root:${MYSQL_ROOT_PASSWORD:-12345678}@mysql:3306/identity_db?charset=utf8mb4
+    ports:
+      - "8001:8001"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - eventhub-net
+
+  # ============================================================================
+  # 2. EVENT SERVICE (Port 8002)
+  # ============================================================================
+  event-service:
+    build:
+      context: ./backend/event_service
+      dockerfile: Dockerfile
+    container_name: eventhub-event
+    restart: unless-stopped
+    env_file:
+      - ./backend/event_service/.env
+    environment:
+      DATABASE_URL: mysql+pymysql://root:${MYSQL_ROOT_PASSWORD:-12345678}@mysql:3306/event_db?charset=utf8mb4
+      IDENTITY_LOGIN_URL: http://identity-service:8001/api/v1/auth/login
+      NOTIFICATION_SERVICE_URL: http://notification-service:8006/api/v1/notifications
+      REPORTING_SERVICE_URL: http://reporting-service:8007
+    ports:
+      - "8002:8002"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - eventhub-net
+
+  # ============================================================================
+  # 3. BOOKING SERVICE (Port 8003)
+  # ============================================================================
+  booking-service:
+    build:
+      context: ./backend/booking_service
+      dockerfile: Dockerfile
+    container_name: eventhub-booking
+    restart: unless-stopped
+    env_file:
+      - ./backend/booking_service/.env
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      IDENTITY_SERVICE_URL: http://identity-service:8001
+      EVENT_SERVICE_URL: http://event-service:8002
+      TICKET_SERVICE_URL: http://ticket-service:8005
+      NOTIFICATION_SERVICE_URL: http://notification-service:8006
+    ports:
+      - "8003:8003"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - eventhub-net
+
+  # ============================================================================
+  # 4. PAYMENT SERVICE (Port 8004)
+  # ============================================================================
+  payment-service:
+    build:
+      context: ./backend/payment_service
+      dockerfile: Dockerfile
+    container_name: eventhub-payment
+    restart: unless-stopped
+    env_file:
+      - ./backend/payment_service/.env
+    environment:
+      DATABASE_URL: mysql+pymysql://root:${MYSQL_ROOT_PASSWORD:-12345678}@mysql:3306/payment_db?charset=utf8mb4
+      IDENTITY_SERVICE_URL: http://identity-service:8001
+      BOOKING_SERVICE_URL: http://booking-service:8003
+      NOTIFICATION_SERVICE_URL: http://notification-service:8006
+    ports:
+      - "8004:8004"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - eventhub-net
+
+  # ============================================================================
+  # 5. TICKET SERVICE (Port 8005)
+  # ============================================================================
+  ticket-service:
+    build:
+      context: ./backend/ticket_service
+      dockerfile: Dockerfile
+    container_name: eventhub-ticket
+    restart: unless-stopped
+    env_file:
+      - ./backend/ticket_service/.env
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      IDENTITY_SERVICE_URL: http://identity-service:8001
+      EVENT_SERVICE_URL: http://event-service:8002
+      NOTIFICATION_SERVICE_URL: http://notification-service:8006
+      CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+    ports:
+      - "8005:8005"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - eventhub-net
+
+  # ============================================================================
+  # 6. NOTIFICATION SERVICE (Port 8006)
+  # ============================================================================
+  notification-service:
+    build:
+      context: ./backend/notification_service
+      dockerfile: Dockerfile
+    container_name: eventhub-notification
+    restart: unless-stopped
+    env_file:
+      - ./backend/notification_service/.env
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      IDENTITY_SERVICE_URL: http://identity-service:8001
+      EVENT_SERVICE_URL: http://event-service:8002
+      TICKET_SERVICE_URL: http://ticket-service:8005
+    ports:
+      - "8006:8006"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - eventhub-net
+
+  # ============================================================================
+  # 7. REPORTING SERVICE (Port 8007)
+  # ============================================================================
+  reporting-service:
+    build:
+      context: ./backend/reporting_service
+      dockerfile: Dockerfile
+    container_name: eventhub-reporting
+    restart: unless-stopped
+    env_file:
+      - ./backend/reporting_service/.env
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+    ports:
+      - "8007:8007"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - eventhub-net
+
+  # ============================================================================
+  # FRONTEND (React + Vite + Nginx - Port 3000)
+  # ============================================================================
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: eventhub-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - identity-service
+      - event-service
+      - booking-service
+      - payment-service
+      - ticket-service
+      - notification-service
+      - reporting-service
+    networks:
+      - eventhub-net
+
+  # ============================================================================
+  # MONITORING: PROMETHEUS (Port 9090) & GRAFANA (Port 3001)
+  # ============================================================================
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: eventhub-prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.enable-lifecycle"
+    depends_on:
+      - identity-service
+      - event-service
+      - booking-service
+      - payment-service
+      - ticket-service
+      - notification-service
+      - reporting-service
+    networks:
+      - eventhub-net
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: eventhub-grafana
+    restart: unless-stopped
+    ports:
+      - "3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/eventhub-microservices.json
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    networks:
+      - eventhub-net
+
+volumes:
+  mysql_data:
+  prometheus_data:
+  grafana_data:
+
+networks:
+  eventhub-net:
+    driver: bridge

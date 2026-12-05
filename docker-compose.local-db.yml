@@ -1,0 +1,57 @@
+# Override file để trỏ các container Docker trực tiếp vào MySQL Local (port 3306 trên Windows)
+# Cách chạy:
+#   docker compose -f docker-compose.yml -f docker-compose.local-db.yml up -d --build --scale mysql=0
+
+services:
+  identity-service:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      DATABASE_URL: mysql+pymysql://root:${MYSQL_ROOT_PASSWORD:-12345678}@host.docker.internal:3306/identity_db?charset=utf8mb4
+    depends_on: !reset []
+
+  event-service:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      DATABASE_URL: mysql+pymysql://root:${MYSQL_ROOT_PASSWORD:-12345678}@host.docker.internal:3306/event_db?charset=utf8mb4
+    depends_on: !reset []
+
+  booking-service:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      DB_HOST: host.docker.internal
+      DB_PORT: 3306
+    depends_on: !reset []
+
+  payment-service:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      DATABASE_URL: mysql+pymysql://root:${MYSQL_ROOT_PASSWORD:-12345678}@host.docker.internal:3306/payment_db?charset=utf8mb4
+    depends_on: !reset []
+
+  ticket-service:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      DB_HOST: host.docker.internal
+      DB_PORT: 3306
+    depends_on: !reset []
+
+  notification-service:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      DB_HOST: host.docker.internal
+      DB_PORT: 3306
+    depends_on: !reset []
+
+  reporting-service:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      DB_HOST: host.docker.internal
+      DB_PORT: 3306
+    depends_on: !reset []
