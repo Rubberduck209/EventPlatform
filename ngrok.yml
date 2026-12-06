@@ -1,0 +1,6 @@
+version: "2"
+tunnels:
+  ticket_8005:
+    proto: http
+    addr: 8005
+    domain: skipper-uplifting-jawline.ngrok-free.dev

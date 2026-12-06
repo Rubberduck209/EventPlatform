@@ -1,11 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../api';
 import ToastNotification from './ToastNotification';
+import AdminRevenueTab from './AdminRevenueTab';
 
 const cleanName = (val) => (val ? String(val).replace(/\s*\([^)]*\)/g, '').trim() : '');
 
+const STATUS_LABELS = {
+  APPROVED: 'Đã duyệt',
+  PENDING: 'Chờ duyệt',
+  REJECTED: 'Từ chối',
+};
+
 export default function AdminView({ user, onLogout }) {
-  const [tab, setTab] = useState('pending'); // 'pending' | 'all'
+  const [tab, setTab] = useState('pending'); // 'pending' | 'all' | 'revenue'
   const [pendingList, setPendingList] = useState([]);
   const [allOrganizers, setAllOrganizers] = useState([]);
   const [allStaff, setAllStaff] = useState([]);
@@ -13,11 +20,8 @@ export default function AdminView({ user, onLogout }) {
   const [msg, setMsg] = useState({ text: '', type: '' });
   const [logs, setLogs] = useState([]);
 
-  // Bộ lọc và tìm kiếm cho tab Tất cả Ban tổ chức
-  const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'APPROVED' | 'PENDING' | 'REJECTED'
+  const [statusFilter, setStatusFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-
-  // Modal xem chi tiết tài liệu giấy phép
   const [docModal, setDocModal] = useState(null);
 
   const fetchAdminData = async () => {
@@ -26,7 +30,7 @@ export default function AdminView({ user, onLogout }) {
       const [pending, allOrgs, staffList] = await Promise.all([
         api.getPendingOrganizers(),
         api.getAllOrganizers().catch(() => []),
-        api.getMyManagedStaff().catch(() => [])
+        api.getMyManagedStaff().catch(() => []),
       ]);
       setPendingList(pending || []);
       setAllOrganizers(allOrgs || []);
@@ -48,16 +52,16 @@ export default function AdminView({ user, onLogout }) {
       await api.reviewOrganizer(userId, status);
       const actionText = status === 'APPROVED' ? 'Phê duyệt' : 'Từ chối';
       setMsg({
-        text: `Đã ${actionText.toLowerCase()} hồ sơ Ban tổ chức "${orgName}".`,
-        type: 'success'
+        text: `Đã ${actionText.toLowerCase()} hồ sơ "${cleanName(orgName)}".`,
+        type: 'success',
       });
-      setLogs([
+      setLogs((prev) => [
         {
-          time: new Date().toLocaleTimeString(),
+          time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
           action: status,
-          detail: `${actionText} hồ sơ "${orgName}" — Mã người dùng #${userId}`
+          detail: `${actionText} hồ sơ "${cleanName(orgName)}" (#${userId})`,
         },
-        ...logs
+        ...prev,
       ]);
       await fetchAdminData();
     } catch (err) {
@@ -65,283 +69,239 @@ export default function AdminView({ user, onLogout }) {
     }
   };
 
-  const approvedCount = allOrganizers.filter((o) => o.approval_status === 'APPROVED').length;
+  const approvedOrganizers = allOrganizers.filter((o) => o.approval_status === 'APPROVED');
+  const rejectedOrganizers = allOrganizers.filter((o) => o.approval_status === 'REJECTED');
+  const approvedCount = approvedOrganizers.length;
+  const rejectedCount = rejectedOrganizers.length;
 
-  const filteredAllOrganizers = allOrganizers.filter((item) => {
-    const matchStatus = statusFilter === 'ALL' || item.approval_status === statusFilter;
+  const filterBySearch = (list) => {
     const q = searchQuery.toLowerCase().trim();
-    const matchQuery = !q ||
-      String(item.user_id).includes(q) ||
-      (item.organization_name || '').toLowerCase().includes(q) ||
-      (item.tax_code || '').toLowerCase().includes(q) ||
-      (item.contact_phone || '').toLowerCase().includes(q) ||
-      (item.user_email || '').toLowerCase().includes(q) ||
-      (item.user_full_name || '').toLowerCase().includes(q);
-    return matchStatus && matchQuery;
-  });
+    if (!q) return list;
+    return list.filter(
+      (item) =>
+        String(item.user_id).includes(q) ||
+        (item.organization_name || '').toLowerCase().includes(q) ||
+        (item.tax_code || '').toLowerCase().includes(q) ||
+        (item.contact_phone || '').toLowerCase().includes(q) ||
+        (item.user_email || '').toLowerCase().includes(q) ||
+        (item.user_full_name || '').toLowerCase().includes(q)
+    );
+  };
+
+  const filteredApproved = filterBySearch(approvedOrganizers);
+  const filteredRejected = filterBySearch(rejectedOrganizers);
 
   return (
     <div style={{ minHeight: '100vh', background: '#f8fafc' }}>
-      <div className="layout-admin">
-        <div className="admin-header-strip">
-          <div>
-            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.04em' }}>
-              EVENTHUB ADMINISTRATION CONSOLE
+      {/* Navy-Blue Topbar */}
+      <header
+        style={{
+          background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #1d4ed8 100%)',
+          color: '#ffffff',
+          boxShadow: '0 4px 16px rgba(15, 23, 42, 0.14)',
+        }}
+      >
+        <div
+          style={{
+            maxWidth: 1440,
+            margin: '0 auto',
+            padding: '0.85rem 2rem',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '1rem',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <div
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 9,
+                background: 'rgba(255, 255, 255, 0.16)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: 800,
+                fontSize: '0.9rem',
+                letterSpacing: '0.02em',
+              }}
+            >
+              EH
             </div>
-            <h1 style={{ fontSize: '1.35rem', fontWeight: 700 }}>
-              Quản trị Hệ thống & Thẩm định Đối tác
-            </h1>
+            <div>
+              <div style={{ fontSize: '1rem', fontWeight: 700, lineHeight: 1.2 }}>Quản trị hệ thống</div>
+              <div style={{ fontSize: '0.74rem', color: 'rgba(255, 255, 255, 0.72)' }}>
+                {cleanName(user?.full_name) || 'Quản trị viên'}
+              </div>
+            </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <span className="badge badge-ADMIN">{cleanName(user?.full_name) || 'Administrator'}</span>
-            <button type="button" className="btn btn-outline" onClick={fetchAdminData} disabled={loading}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <button
+              type="button"
+              onClick={fetchAdminData}
+              disabled={loading}
+              style={{
+                background: 'rgba(255, 255, 255, 0.12)',
+                color: '#ffffff',
+                border: '1px solid rgba(255, 255, 255, 0.22)',
+                borderRadius: 8,
+                padding: '0.42rem 0.9rem',
+                fontSize: '0.82rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
               {loading ? 'Đang tải...' : 'Làm mới'}
             </button>
-            <button type="button" className="btn btn-outline" onClick={onLogout}>
+            <button
+              type="button"
+              onClick={onLogout}
+              style={{
+                background: '#ffffff',
+                color: '#0f172a',
+                border: 'none',
+                borderRadius: 8,
+                padding: '0.42rem 0.9rem',
+                fontSize: '0.82rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
               Đăng xuất
             </button>
           </div>
         </div>
+      </header>
 
-        {/* 4 Cards Thống kê Tổng quan */}
+      <div style={{ maxWidth: 1440, margin: '0 auto', padding: '1.5rem 2rem 2.5rem' }}>
+        <ToastNotification msg={msg} onClose={() => setMsg({ text: '', type: '' })} />
+
+        {/* 4 KPI Cards */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem', marginBottom: '1.25rem' }}>
           <div className="card" style={{ marginBottom: 0, padding: '1rem 1.25rem' }}>
-            <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>Hồ sơ chờ phê duyệt</div>
-            <div style={{ fontSize: '1.6rem', fontWeight: 700, marginTop: '0.2rem', color: pendingList.length > 0 ? '#d97706' : '#1e293b' }}>
+            <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>Hồ sơ chờ duyệt</div>
+            <div style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '0.25rem', color: pendingList.length > 0 ? '#d97706' : '#0f172a' }}>
               {pendingList.length}
             </div>
           </div>
           <div className="card" style={{ marginBottom: 0, padding: '1rem 1.25rem' }}>
-            <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>Ban tổ chức hoạt động</div>
-            <div style={{ fontSize: '1.6rem', fontWeight: 700, marginTop: '0.2rem', color: '#16a34a' }}>
+            <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>Ban tổ chức hoạt động</div>
+            <div style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '0.25rem', color: '#16a34a' }}>
               {approvedCount}
             </div>
           </div>
           <div className="card" style={{ marginBottom: 0, padding: '1rem 1.25rem' }}>
-            <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>Tổng Nhân sự sự kiện</div>
-            <div style={{ fontSize: '1.6rem', fontWeight: 700, marginTop: '0.2rem' }}>{allStaff.length}</div>
+            <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>Từ chối / Thu hồi</div>
+            <div style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '0.25rem', color: rejectedCount > 0 ? '#dc2626' : '#0f172a' }}>
+              {rejectedCount}
+            </div>
           </div>
           <div className="card" style={{ marginBottom: 0, padding: '1rem 1.25rem' }}>
-            <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>Dịch vụ Định danh (Port 8001)</div>
-            <div style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--success)', marginTop: '0.45rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#16a34a', display: 'inline-block' }}></span>
-              Đang hoạt động
+            <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>Nhân sự sự kiện</div>
+            <div style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '0.25rem', color: '#0f172a' }}>
+              {allStaff.length}
             </div>
           </div>
         </div>
 
-        <ToastNotification msg={msg} onClose={() => setMsg({ text: '', type: '' })} />
-
         {/* Thanh chuyển Tab */}
-        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
-          <button
-            type="button"
-            className={`portal-switch-btn ${tab === 'pending' ? 'active' : ''}`}
-            onClick={() => setTab('pending')}
-            style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
-          >
-            <span>Hồ sơ chờ phê duyệt</span>
-            <span
-              style={{
-                background: tab === 'pending' ? '#2563eb' : '#e2e8f0',
-                color: tab === 'pending' ? '#fff' : '#475569',
-                padding: '0.1rem 0.45rem',
-                borderRadius: 999,
-                fontSize: '0.72rem',
-                fontWeight: 700
-              }}
-            >
-              {pendingList.length}
-            </span>
-          </button>
-          <button
-            type="button"
-            className={`portal-switch-btn ${tab === 'all' ? 'active' : ''}`}
-            onClick={() => setTab('all')}
-            style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
-          >
-            <span>Tất cả Ban Tổ Chức</span>
-            <span
-              style={{
-                background: tab === 'all' ? '#2563eb' : '#e2e8f0',
-                color: tab === 'all' ? '#fff' : '#475569',
-                padding: '0.1rem 0.45rem',
-                borderRadius: 999,
-                fontSize: '0.72rem',
-                fontWeight: 700
-              }}
-            >
-              {allOrganizers.length}
-            </span>
-          </button>
+        <div
+          style={{
+            display: 'inline-flex',
+            gap: '0.35rem',
+            background: '#ffffff',
+            border: '1px solid #e2e8f0',
+            borderRadius: 10,
+            padding: '0.3rem',
+            marginBottom: '1.15rem',
+          }}
+        >
+          {[
+            { id: 'pending', label: 'Chờ duyệt', count: pendingList.length },
+            { id: 'approved', label: 'Ban tổ chức', count: approvedCount },
+            { id: 'rejected', label: 'Từ chối / Thu hồi', count: rejectedCount },
+            { id: 'revenue', label: 'Doanh thu & Đối soát', count: null },
+          ].map((t) => {
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                  padding: '0.45rem 0.95rem',
+                  borderRadius: 7,
+                  border: 'none',
+                  background: active ? '#1e293b' : 'transparent',
+                  color: active ? '#ffffff' : '#475569',
+                  fontSize: '0.84rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                <span>{t.label}</span>
+                {t.count !== null && (
+                  <span
+                    style={{
+                      background: active ? '#2563eb' : '#f1f5f9',
+                      color: active ? '#ffffff' : '#475569',
+                      padding: '0.08rem 0.45rem',
+                      borderRadius: 999,
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                    }}
+                  >
+                    {t.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
 
-        {/* TAB 1: Danh sách Hồ sơ chờ phê duyệt */}
+        <div key={tab} className="tab-panel-animate">
+        {/* TAB 1: Hồ sơ chờ duyệt */}
         {tab === 'pending' && (
           <div className="card">
             <div className="card-header">
-              <div>
-                <span className="card-title">Danh sách Hồ sơ đăng ký Ban Tổ Chức chờ xét duyệt</span>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 2 }}>
-                  Thẩm định giấy phép kinh doanh, mã số thuế và thông tin doanh nghiệp trước khi cấp quyền Organizer.
-                </div>
-              </div>
+              <span className="card-title">Hồ sơ đăng ký Ban tổ chức</span>
               <span className="badge badge-PENDING">{pendingList.length} hồ sơ</span>
             </div>
 
             {pendingList.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '2.5rem', color: 'var(--text-muted)', background: 'var(--bg-page)', borderRadius: 8 }}>
-                Hiện không có hồ sơ nào đang chờ xét duyệt.
+              <div style={{ textAlign: 'center', padding: '2.5rem', color: 'var(--text-muted)', background: '#f8fafc', borderRadius: 8 }}>
+                Không có hồ sơ chờ duyệt
               </div>
             ) : (
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>User ID</th>
-                    <th>Tên Doanh nghiệp / Tổ chức</th>
-                    <th>Mã số thuế</th>
-                    <th>Số điện thoại</th>
-                    <th>Hồ sơ giấy phép</th>
-                    <th>Trạng thái</th>
-                    <th style={{ textAlign: 'right' }}>Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pendingList.map((item) => (
-                    <tr key={item.user_id}>
-                      <td className="mono">#{item.user_id}</td>
-                      <td>
-                        <strong>{cleanName(item.organization_name)}</strong>
-                        {item.user_email && (
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{item.user_email}</div>
-                        )}
-                      </td>
-                      <td>{item.tax_code || '—'}</td>
-                      <td>{item.contact_phone}</td>
-                      <td>
-                        {item.business_license_url ? (
-                          <button
-                            type="button"
-                            style={{
-                              background: 'none',
-                              border: 'none',
-                              color: 'var(--accent-blue)',
-                              textDecoration: 'underline',
-                              cursor: 'pointer',
-                              padding: 0,
-                              fontSize: '0.82rem'
-                            }}
-                            onClick={() => setDocModal(item)}
-                          >
-                            📄 Xem tài liệu
-                          </button>
-                        ) : (
-                          <span style={{ color: 'var(--text-muted)' }}>Chưa nộp</span>
-                        )}
-                      </td>
-                      <td><span className="badge badge-PENDING">{item.approval_status}</span></td>
-                      <td style={{ textAlign: 'right' }}>
-                        <div style={{ display: 'inline-flex', gap: '0.4rem' }}>
-                          <button
-                            type="button"
-                            className="btn btn-success"
-                            style={{ padding: '0.35rem 0.75rem', fontSize: '0.78rem' }}
-                            onClick={() => handleReview(item.user_id, item.organization_name, 'APPROVED')}
-                          >
-                            Phê duyệt
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-danger"
-                            style={{ padding: '0.35rem 0.75rem', fontSize: '0.78rem' }}
-                            onClick={() => handleReview(item.user_id, item.organization_name, 'REJECTED')}
-                          >
-                            Từ chối
-                          </button>
-                        </div>
-                      </td>
+              <div style={{ overflowX: 'auto' }}>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th style={{ width: 72 }}>ID</th>
+                      <th>Doanh nghiệp / Tổ chức</th>
+                      <th>Mã số thuế</th>
+                      <th>Điện thoại</th>
+                      <th>Giấy phép</th>
+                      <th>Trạng thái</th>
+                      <th style={{ textAlign: 'right' }}>Thao tác</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-        )}
-
-        {/* TAB 2: Danh sách Tất cả Ban tổ chức */}
-        {tab === 'all' && (
-          <div className="card">
-            <div className="card-header" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
-              <div>
-                <span className="card-title">Danh sách Tất cả Đối tác Ban Tổ Chức</span>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 2 }}>
-                  Toàn bộ các đơn vị đã đăng ký làm Ban tổ chức (Bao gồm Đã duyệt, Đang chờ duyệt và Bị từ chối).
-                </div>
-              </div>
-
-              {/* Bộ lọc và Tìm kiếm */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-                <input
-                  type="text"
-                  className="form-input"
-                  style={{ width: 230, padding: '0.35rem 0.65rem', fontSize: '0.8rem' }}
-                  placeholder="Tìm tên, MST, email, phone..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
-                <select
-                  className="form-input"
-                  style={{ width: 'auto', padding: '0.35rem 0.65rem', fontSize: '0.8rem' }}
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                >
-                  <option value="ALL">Tất cả trạng thái ({allOrganizers.length})</option>
-                  <option value="APPROVED">Đã phê duyệt ({approvedCount})</option>
-                  <option value="PENDING">Chờ duyệt ({pendingList.length})</option>
-                  <option value="REJECTED">Bị từ chối ({allOrganizers.filter((o) => o.approval_status === 'REJECTED').length})</option>
-                </select>
-              </div>
-            </div>
-
-            {filteredAllOrganizers.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '2.5rem', color: 'var(--text-muted)', background: 'var(--bg-page)', borderRadius: 8 }}>
-                {searchQuery || statusFilter !== 'ALL'
-                  ? 'Không tìm thấy Ban tổ chức nào phù hợp với bộ lọc.'
-                  : 'Chưa có Ban tổ chức nào trong hệ thống.'}
-              </div>
-            ) : (
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>User ID</th>
-                    <th>Tên Doanh nghiệp / Tổ chức</th>
-                    <th>Tài khoản / Đại diện</th>
-                    <th>Mã số thuế</th>
-                    <th>Số điện thoại</th>
-                    <th>Hồ sơ giấy phép</th>
-                    <th>Trạng thái</th>
-                    <th>Thời gian</th>
-                    <th style={{ textAlign: 'right' }}>Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredAllOrganizers.map((item) => {
-                    const isApproved = item.approval_status === 'APPROVED';
-                    const isPending = item.approval_status === 'PENDING';
-                    const isRejected = item.approval_status === 'REJECTED';
-                    const badgeClass = isApproved ? 'badge-APPROVED' : isPending ? 'badge-PENDING' : 'badge-REJECTED';
-                    const badgeText = isApproved ? 'ĐÃ DUYỆT' : isPending ? 'CHỜ DUYỆT' : 'TỪ CHỐI';
-
-                    return (
+                  </thead>
+                  <tbody>
+                    {pendingList.map((item) => (
                       <tr key={item.user_id}>
                         <td className="mono">#{item.user_id}</td>
                         <td>
-                          <strong>{cleanName(item.organization_name)}</strong>
-                        </td>
-                        <td>
-                          <div>{item.user_full_name || '—'}</div>
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{item.user_email || '—'}</div>
+                          <div style={{ fontWeight: 600, color: '#0f172a' }}>{cleanName(item.organization_name)}</div>
+                          {item.user_email && (
+                            <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>{item.user_email}</div>
+                          )}
                         </td>
                         <td className="mono">{item.tax_code || '—'}</td>
                         <td>{item.contact_phone}</td>
@@ -352,165 +312,282 @@ export default function AdminView({ user, onLogout }) {
                               style={{
                                 background: 'none',
                                 border: 'none',
-                                color: 'var(--accent-blue)',
-                                textDecoration: 'underline',
+                                color: '#2563eb',
+                                fontWeight: 600,
                                 cursor: 'pointer',
                                 padding: 0,
-                                fontSize: '0.82rem'
+                                fontSize: '0.82rem',
                               }}
                               onClick={() => setDocModal(item)}
                             >
-                              📄 Xem tài liệu
+                              Xem tài liệu
                             </button>
                           ) : (
                             <span style={{ color: 'var(--text-muted)' }}>Chưa nộp</span>
                           )}
                         </td>
                         <td>
-                          <span className={`badge ${badgeClass}`}>{badgeText}</span>
+                          <span className="badge badge-PENDING">Chờ duyệt</span>
                         </td>
-                        <td style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                          <div>Tạo: {new Date(item.created_at).toLocaleDateString('vi-VN')}</div>
-                          {item.approved_at && (
-                            <div style={{ color: '#16a34a' }}>
-                              Duyệt: {new Date(item.approved_at).toLocaleDateString('vi-VN')}
-                            </div>
-                          )}
-                        </td>
-                        <td style={{ textAlign: 'right' }}>
-                          <div style={{ display: 'inline-flex', gap: '0.35rem' }}>
-                            {isPending && (
-                              <>
-                                <button
-                                  type="button"
-                                  className="btn btn-success"
-                                  style={{ padding: '0.28rem 0.65rem', fontSize: '0.75rem' }}
-                                  onClick={() => handleReview(item.user_id, item.organization_name, 'APPROVED')}
-                                >
-                                  Duyệt
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn btn-danger"
-                                  style={{ padding: '0.28rem 0.65rem', fontSize: '0.75rem' }}
-                                  onClick={() => handleReview(item.user_id, item.organization_name, 'REJECTED')}
-                                >
-                                  Từ chối
-                                </button>
-                              </>
-                            )}
-                            {isApproved && (
-                              <button
-                                type="button"
-                                className="btn btn-outline"
-                                style={{ padding: '0.28rem 0.65rem', fontSize: '0.75rem', color: '#dc2626', borderColor: '#fca5a5' }}
-                                onClick={() => {
-                                  if (window.confirm(`Bạn có chắc chắn muốn thu hồi quyền Organizer của "${item.organization_name}"?`)) {
-                                    handleReview(item.user_id, item.organization_name, 'REJECTED');
-                                  }
-                                }}
-                              >
-                                Thu hồi quyền
-                              </button>
-                            )}
-                            {isRejected && (
-                              <button
-                                type="button"
-                                className="btn btn-primary"
-                                style={{ padding: '0.28rem 0.65rem', fontSize: '0.75rem' }}
-                                onClick={() => handleReview(item.user_id, item.organization_name, 'APPROVED')}
-                              >
-                                Phê duyệt lại
-                              </button>
-                            )}
+                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          <div style={{ display: 'inline-flex', gap: '0.4rem' }}>
+                            <button
+                              type="button"
+                              className="btn btn-success"
+                              style={{ padding: '0.35rem 0.8rem', fontSize: '0.78rem', whiteSpace: 'nowrap' }}
+                              onClick={() => handleReview(item.user_id, item.organization_name, 'APPROVED')}
+                            >
+                              Phê duyệt
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-danger"
+                              style={{ padding: '0.35rem 0.8rem', fontSize: '0.78rem', whiteSpace: 'nowrap' }}
+                              onClick={() => handleReview(item.user_id, item.organization_name, 'REJECTED')}
+                            >
+                              Từ chối
+                            </button>
                           </div>
                         </td>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
         )}
 
-        {/* Modal Xem chi tiết Hồ sơ Pháp lý / Tài liệu */}
+        {/* TAB 2 & TAB 3: Ban tổ chức đã duyệt / Từ chối & Thu hồi */}
+        {(tab === 'approved' || tab === 'rejected') && (() => {
+          const isApprovedTab = tab === 'approved';
+          const list = isApprovedTab ? filteredApproved : filteredRejected;
+          return (
+            <div className="card">
+              <div className="card-header" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
+                <span className="card-title">
+                  {isApprovedTab ? 'Ban tổ chức đang hoạt động' : 'Hồ sơ bị từ chối / Đã thu hồi'}
+                </span>
+
+                <input
+                  type="text"
+                  className="form-input"
+                  style={{ width: 250, padding: '0.38rem 0.7rem', fontSize: '0.82rem' }}
+                  placeholder="Tìm tên, MST, email, SĐT..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
+
+              {list.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '2.5rem', color: 'var(--text-muted)', background: '#f8fafc', borderRadius: 8 }}>
+                  {isApprovedTab ? 'Chưa có Ban tổ chức nào đang hoạt động' : 'Không có hồ sơ bị từ chối hoặc thu hồi'}
+                </div>
+              ) : (
+                <div style={{ overflowX: 'auto' }}>
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: 68 }}>ID</th>
+                        <th>Doanh nghiệp / Tổ chức</th>
+                        <th>Đại diện</th>
+                        <th>Mã số thuế</th>
+                        <th>Điện thoại</th>
+                        <th>Giấy phép</th>
+                        <th>Trạng thái</th>
+                        <th>Ngày tạo</th>
+                        <th style={{ textAlign: 'right' }}>Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {list.map((item) => (
+                        <tr key={item.user_id}>
+                          <td className="mono">#{item.user_id}</td>
+                          <td style={{ fontWeight: 600, color: '#0f172a' }}>{cleanName(item.organization_name)}</td>
+                          <td>
+                            <div>{cleanName(item.user_full_name) || '—'}</div>
+                            <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>{item.user_email || '—'}</div>
+                          </td>
+                          <td className="mono">{item.tax_code || '—'}</td>
+                          <td>{item.contact_phone}</td>
+                          <td>
+                            {item.business_license_url ? (
+                              <button
+                                type="button"
+                                style={{
+                                  background: 'none',
+                                  border: 'none',
+                                  color: '#2563eb',
+                                  fontWeight: 600,
+                                  cursor: 'pointer',
+                                  padding: 0,
+                                  fontSize: '0.82rem',
+                                }}
+                                onClick={() => setDocModal(item)}
+                              >
+                                Xem tài liệu
+                              </button>
+                            ) : (
+                              <span style={{ color: 'var(--text-muted)' }}>Chưa nộp</span>
+                            )}
+                          </td>
+                          <td style={{ whiteSpace: 'nowrap' }}>
+                            <span className={`badge ${isApprovedTab ? 'badge-APPROVED' : 'badge-REJECTED'}`}>
+                              {isApprovedTab ? 'Đã duyệt' : 'Từ chối'}
+                            </span>
+                          </td>
+                          <td style={{ fontSize: '0.78rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                            {new Date(item.created_at).toLocaleDateString('vi-VN')}
+                          </td>
+                          <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                            {isApprovedTab ? (
+                              <button
+                                type="button"
+                                className="btn btn-outline"
+                                style={{ padding: '0.3rem 0.75rem', fontSize: '0.76rem', color: '#dc2626', borderColor: '#fca5a5' }}
+                                onClick={() => {
+                                  if (window.confirm(`Thu hồi quyền Ban tổ chức của "${cleanName(item.organization_name)}"?`)) {
+                                    handleReview(item.user_id, item.organization_name, 'REJECTED');
+                                  }
+                                }}
+                              >
+                                Thu hồi
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                className="btn btn-blue"
+                                style={{ padding: '0.3rem 0.75rem', fontSize: '0.76rem' }}
+                                onClick={() => handleReview(item.user_id, item.organization_name, 'APPROVED')}
+                              >
+                                Duyệt lại
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* TAB 3: Doanh thu & Đối soát */}
+        {tab === 'revenue' && <AdminRevenueTab onNotify={setMsg} />}
+        </div>
+
+        {/* Modal Xem Hồ sơ Giấy phép */}
         {docModal && (
           <div
+            onClick={() => setDocModal(null)}
             style={{
               position: 'fixed',
               inset: 0,
-              background: 'rgba(15, 23, 42, 0.55)',
+              background: 'rgba(15, 23, 42, 0.65)',
+              backdropFilter: 'blur(4px)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               zIndex: 1100,
-              padding: '1rem'
+              padding: '1rem',
             }}
           >
-            <div className="card" style={{ maxWidth: 480, width: '100%', margin: 0 }}>
-              <div className="card-header">
+            <div
+              className="auth-modal-box"
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                maxWidth: 460,
+                width: '100%',
+                background: '#ffffff',
+                borderRadius: 14,
+                overflow: 'hidden',
+                boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.4)',
+              }}
+            >
+              <div
+                style={{
+                  background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #1d4ed8 100%)',
+                  padding: '1rem 1.25rem',
+                  color: '#ffffff',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
                 <div>
-                  <span className="card-title">Hồ sơ Pháp lý & Giấy phép Kinh doanh</span>
-                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                    Đối tác #{docModal.user_id} — {cleanName(docModal.organization_name)}
+                  <div style={{ fontWeight: 700, fontSize: '0.98rem' }}>Hồ sơ giấy phép</div>
+                  <div style={{ fontSize: '0.76rem', color: 'rgba(255, 255, 255, 0.78)' }}>
+                    #{docModal.user_id} — {cleanName(docModal.organization_name)}
                   </div>
                 </div>
                 <button
                   type="button"
-                  className="btn btn-outline"
-                  style={{ padding: '0.2rem 0.5rem', fontSize: '0.75rem' }}
                   onClick={() => setDocModal(null)}
+                  style={{
+                    background: 'rgba(255, 255, 255, 0.14)',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: 8,
+                    width: 28,
+                    height: 28,
+                    cursor: 'pointer',
+                  }}
                 >
                   ✕
                 </button>
               </div>
 
-              <div style={{ fontSize: '0.84rem', display: 'flex', flexDirection: 'column', gap: '0.65rem', marginBottom: '1.25rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.4rem' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Tên tổ chức / Doanh nghiệp:</span>
-                  <strong>{cleanName(docModal.organization_name)}</strong>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.4rem' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Mã số thuế:</span>
-                  <strong className="mono">{docModal.tax_code || 'Chưa cung cấp'}</strong>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.4rem' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Số điện thoại liên hệ:</span>
-                  <strong>{docModal.contact_phone}</strong>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.4rem' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Trạng thái thẩm định:</span>
-                  <span className={`badge badge-${docModal.approval_status}`}>{docModal.approval_status}</span>
-                </div>
-                <div>
-                  <span style={{ color: 'var(--text-muted)', display: 'block', marginBottom: '0.3rem' }}>Đường dẫn file tài liệu / Giấy phép:</span>
-                  <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '0.5rem 0.75rem', wordBreak: 'break-all', fontSize: '0.78rem' }}>
-                    <a href={docModal.business_license_url} target="_blank" rel="noreferrer" style={{ color: '#2563eb' }}>
-                      🔗 {docModal.business_license_url}
-                    </a>
+              <div style={{ padding: '1.25rem' }}>
+                <div style={{ fontSize: '0.84rem', display: 'flex', flexDirection: 'column', gap: '0.65rem', marginBottom: '1.15rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.45rem' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Doanh nghiệp</span>
+                    <strong>{cleanName(docModal.organization_name)}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.45rem' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Mã số thuế</span>
+                    <strong className="mono">{docModal.tax_code || '—'}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.45rem' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Điện thoại</span>
+                    <strong>{docModal.contact_phone}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.45rem' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Trạng thái</span>
+                    <span className={`badge badge-${docModal.approval_status}`}>
+                      {STATUS_LABELS[docModal.approval_status] || docModal.approval_status}
+                    </span>
+                  </div>
+                  <div>
+                    <span style={{ color: 'var(--text-muted)', display: 'block', marginBottom: '0.3rem' }}>Liên kết giấy phép</span>
+                    <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: '0.55rem 0.75rem', wordBreak: 'break-all', fontSize: '0.78rem' }}>
+                      <a href={docModal.business_license_url} target="_blank" rel="noreferrer" style={{ color: '#2563eb' }}>
+                        {docModal.business_license_url}
+                      </a>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-                <a
-                  href={docModal.business_license_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn btn-primary"
-                  style={{ textDecoration: 'none', padding: '0.4rem 0.9rem', fontSize: '0.8rem' }}
-                >
-                  ↗ Mở tài liệu ở tab mới
-                </a>
-                <button
-                  type="button"
-                  className="btn btn-outline"
-                  style={{ padding: '0.4rem 0.8rem', fontSize: '0.8rem' }}
-                  onClick={() => setDocModal(null)}
-                >
-                  Đóng
-                </button>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    style={{ padding: '0.45rem 0.9rem', fontSize: '0.82rem' }}
+                    onClick={() => setDocModal(null)}
+                  >
+                    Đóng
+                  </button>
+                  <a
+                    href={docModal.business_license_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-blue"
+                    style={{ textDecoration: 'none', padding: '0.45rem 0.95rem', fontSize: '0.82rem' }}
+                  >
+                    Mở tài liệu
+                  </a>
+                </div>
               </div>
             </div>
           </div>
@@ -518,14 +595,14 @@ export default function AdminView({ user, onLogout }) {
 
         {/* Lịch sử thao tác */}
         {logs.length > 0 && (
-          <div className="card">
+          <div className="card" style={{ marginTop: '1rem' }}>
             <div className="card-header">
-              <span className="card-title">Lịch sử thao tác trong phiên</span>
+              <span className="card-title">Lịch sử thao tác</span>
             </div>
             <table className="data-table">
               <thead>
                 <tr>
-                  <th style={{ width: 120 }}>Thời gian</th>
+                  <th style={{ width: 110 }}>Thời gian</th>
                   <th style={{ width: 120 }}>Trạng thái</th>
                   <th>Nội dung</th>
                 </tr>
@@ -534,7 +611,9 @@ export default function AdminView({ user, onLogout }) {
                 {logs.map((l, idx) => (
                   <tr key={idx}>
                     <td className="mono">{l.time}</td>
-                    <td><span className={`badge badge-${l.action}`}>{l.action}</span></td>
+                    <td>
+                      <span className={`badge badge-${l.action}`}>{STATUS_LABELS[l.action] || l.action}</span>
+                    </td>
                     <td>{l.detail}</td>
                   </tr>
                 ))}

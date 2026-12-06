@@ -61,6 +61,27 @@ import urllib.request
 import urllib.parse
 
 BOOKING_SERVICE_URL = os.getenv("BOOKING_SERVICE_URL", "http://localhost:8003").rstrip("/")
+IDENTITY_SERVICE_URL = os.getenv("IDENTITY_SERVICE_URL", "http://localhost:8001").rstrip("/")
+INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "")
+
+
+def lookup_customer_email(customer_id: int) -> Optional[str]:
+    """Tra cứu email thật của khách hàng từ Identity Service qua REST nội bộ."""
+    if not customer_id or not INTERNAL_API_KEY:
+        return None
+    try:
+        req = urllib.request.Request(
+            f"{IDENTITY_SERVICE_URL}/internal/users/{customer_id}",
+            headers={"x-internal-key": INTERNAL_API_KEY},
+            method="GET",
+        )
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            if resp.status == 200:
+                data = json.loads(resp.read().decode("utf-8"))
+                return data.get("email")
+    except Exception:
+        pass
+    return None
 
 
 def notify_booking_service(booking_id: int, status: str) -> bool:
@@ -73,6 +94,8 @@ def notify_booking_service(booking_id: int, status: str) -> bool:
         return False
     raw_base = os.getenv("BOOKING_SERVICE_URL", "http://localhost:8003").rstrip("/")
     clean_base = raw_base.replace("/api/v1", "").rstrip("/") or "http://localhost:8003"
+    internal_key = os.getenv("INTERNAL_API_KEY", INTERNAL_API_KEY)
+    req_headers = {"x-internal-key": internal_key}
 
     candidate_endpoints = [
         f"{clean_base}/bookings/{booking_id}/status",
@@ -86,7 +109,7 @@ def notify_booking_service(booking_id: int, status: str) -> bool:
         for endpoint in candidate_endpoints:
             try:
                 with httpx.Client(timeout=6.0) as client:
-                    resp = client.put(endpoint, params={"status": status})
+                    resp = client.put(endpoint, params={"status": status}, headers=req_headers)
                     if resp.status_code in (200, 201):
                         return True
                     if resp.status_code == 409 and status in resp.text:
@@ -100,7 +123,12 @@ def notify_booking_service(booking_id: int, status: str) -> bool:
     for endpoint in candidate_endpoints:
         try:
             url = f"{endpoint}?status={status}"
-            req = urllib.request.Request(url, data=b"", headers={"Content-Length": "0"}, method="PUT")
+            req = urllib.request.Request(
+                url,
+                data=b"",
+                headers={"Content-Length": "0", "x-internal-key": internal_key},
+                method="PUT",
+            )
             with urllib.request.urlopen(req, timeout=5) as resp:
                 if resp.status in (200, 201):
                     return True
@@ -247,7 +275,26 @@ async def lifespan(app: FastAPI):
         seed_initial_payment_data(db)
     finally:
         db.close()
+    import asyncio
+    async def _expire_pending_payments_loop():
+        while True:
+            await asyncio.sleep(60)
+            try:
+                _db = next(get_db())
+                try:
+                    cutoff = datetime.now() - timedelta(minutes=10)
+                    stale = _db.query(Payment).filter(Payment.status == PaymentStatus.PENDING, Payment.created_at < cutoff).all()
+                    for sp in stale:
+                        sp.status = PaymentStatus.EXPIRED
+                    if stale:
+                        _db.commit()
+                finally:
+                    _db.close()
+            except Exception:
+                pass
+    _sweep_task = asyncio.create_task(_expire_pending_payments_loop())
     yield
+    _sweep_task.cancel()
 
 
 app = FastAPI(
@@ -264,6 +311,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+try:
+    from prometheus_fastapi_instrumentator import Instrumentator
+    Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
+except ImportError:
+    pass
 
 
 # ==============================================================================
@@ -383,7 +436,7 @@ def create_payment_session(
 def process_vnpay_ipn_params(
     params: Dict[str, Any],
     db: Session,
-    customer_email: str = "customer1@gmail.com",
+    customer_email: Optional[str] = None,
 ) -> VNPayIPNResponse:
     """
     Xử lý chuẩn xác luồng Instant Payment Notification (IPN) từ VNPay:
@@ -431,6 +484,7 @@ def process_vnpay_ipn_params(
     # Bước 5: Ghi nhận kết quả giao dịch và lưu khóa Idempotency
     now = datetime.utcnow()
     req_hash = compute_request_hash(params)
+    resolved_email = customer_email or lookup_customer_email(payment.customer_id) or "customer1@gmail.com"
 
     if response_code == "00" and transaction_status == "00":
         payment.status = PaymentStatus.SUCCESS
@@ -443,7 +497,7 @@ def process_vnpay_ipn_params(
             booking_id=payment.booking_id,
             amount=float(payment.amount),
             gateway_transaction_no=transaction_no,
-            customer_email=customer_email,
+            customer_email=resolved_email,
         )
     else:
         payment.status = PaymentStatus.FAILED
@@ -455,7 +509,7 @@ def process_vnpay_ipn_params(
             booking_id=payment.booking_id,
             amount=float(payment.amount),
             reason=f"VNPay ResponseCode={response_code}",
-            customer_email=customer_email,
+            customer_email=resolved_email,
         )
 
     result = VNPayIPNResponse(RspCode="00", Message="Confirm Success")
@@ -659,15 +713,38 @@ def refund_payments_by_event(
     db: Session = Depends(get_db),
 ):
     """
-    Tự động hoàn tiền 100% hàng loạt cho các giao dịch đã thanh toán (`SUCCESS`) khi Sự kiện bị hủy.
+    Tự động hoàn tiền 100% hàng loạt cho các giao dịch đã thanh toán (`SUCCESS`) của sự kiện `event_id` khi Sự kiện bị hủy.
     Lưu lịch sử hoàn tiền và gửi thông báo hoàn tiền qua `mail.py`.
     """
-    payments = (
-        db.query(Payment)
-        .options(joinedload(Payment.refunds))
-        .filter(Payment.status == PaymentStatus.SUCCESS)
-        .all()
-    )
+    raw_base = os.getenv("BOOKING_SERVICE_URL", "http://localhost:8003").rstrip("/")
+    clean_base = raw_base.replace("/api/v1", "").rstrip("/") or "http://localhost:8003"
+    event_booking_ids: Optional[set[int]] = None
+    try:
+        req = urllib.request.Request(f"{clean_base}/bookings/events/{event_id}", method="GET")
+        with urllib.request.urlopen(req, timeout=4) as resp:
+            if resp.status == 200:
+                bookings_data = json.loads(resp.read().decode("utf-8"))
+                if isinstance(bookings_data, list):
+                    event_booking_ids = {
+                        int(b["booking_id"])
+                        for b in bookings_data
+                        if isinstance(b, dict) and b.get("booking_id") is not None
+                    }
+    except Exception:
+        event_booking_ids = None
+
+    query = db.query(Payment).options(joinedload(Payment.refunds)).filter(Payment.status == PaymentStatus.SUCCESS)
+    if event_booking_ids is not None:
+        if not event_booking_ids:
+            return {
+                "event_id": event_id,
+                "refunded_transactions": 0,
+                "total_refunded_amount": 0.0,
+                "message": "Không có giao dịch thanh toán nào của sự kiện này cần hoàn tiền.",
+            }
+        query = query.filter(Payment.booking_id.in_(event_booking_ids))
+
+    payments = query.all()
     now = datetime.utcnow()
     refunded_count = 0
     total_refunded_amount = Decimal("0.00")
@@ -696,13 +773,32 @@ def refund_payments_by_event(
         total_refunded_amount += remaining
 
         notify_booking_service(payment.booking_id, "CANCELLED")
-        notify_payment_refunded(
-            payment_code=payment.payment_code,
-            booking_id=payment.booking_id,
-            refund_amount=float(remaining),
-            reason=refund_record.reason,
-            customer_email="customer1@gmail.com",
-        )
+        resolved_email = lookup_customer_email(payment.customer_id)
+        if resolved_email:
+            try:
+                _noti_url = os.getenv("NOTIFICATION_SERVICE_URL", "http://notification-service:8006").rstrip("/")
+                _ev_title = getattr(payload, "event_title", None) or f"Sự kiện #{event_id}"
+                _payload = json.dumps({
+                    "template_code": "EVENT_CANCELLED",
+                    "recipient_email": resolved_email,
+                    "recipient_user_id": str(payment.customer_id) if payment.customer_id else None,
+                    "event_reference_id": str(event_id),
+                    "dedupe_key": f"EVENT_CANCELLED:{event_id}:{payment.booking_id}",
+                    "variables": {
+                        "user_name": resolved_email.split("@")[0],
+                        "event_title": _ev_title,
+                        "reason": f"{payload.reason.strip()} (Hoàn 100%: {int(remaining):,} đ cho đơn #{payment.booking_id})",
+                    },
+                }).encode("utf-8")
+                _req = urllib.request.Request(
+                    f"{_noti_url}/api/v1/notifications/send",
+                    data=_payload,
+                    headers={"Content-Type": "application/json", "x-internal-key": INTERNAL_API_KEY},
+                    method="POST",
+                )
+                urllib.request.urlopen(_req, timeout=3).read()
+            except Exception:
+                pass
 
     db.commit()
     return {
@@ -731,8 +827,8 @@ def list_my_payments(
                 sp.customer_id = current_user.id
         db.commit()
 
-    # Tự động quét và cập nhật các đơn PENDING đã quá 10 phút sang EXPIRED
-    now = datetime.utcnow()
+    # Tự động quét và cập nhật các đơn PENDING đã quá 10 phút sang EXPIRED (giờ VN TZ=Asia/Ho_Chi_Minh)
+    now = datetime.now()
     pending_payments = (
         db.query(Payment)
         .filter(Payment.status == PaymentStatus.PENDING)
@@ -785,6 +881,7 @@ def list_payment_mail_logs():
 def redirect_to_vnpay_checkout(
     payment_id: int,
     request: Request,
+    bank_code: Optional[str] = Query(default=None, description="Mã ngân hàng VNPay (VD: NCB, VNPAYQR, VIETCOMBANK...)"),
     db: Session = Depends(get_db),
 ):
     """
@@ -842,6 +939,7 @@ def redirect_to_vnpay_checkout(
         amount_vnd=float(payment.amount),
         order_desc=f"Thanh toan don dat ve {payment.booking_id} - {payment.payment_code}",
         client_ip=client_ip,
+        bank_code=(bank_code or "").strip() or None,
     )
     return RedirectResponse(url=fresh_url, status_code=status.HTTP_302_FOUND)
 
@@ -862,3 +960,14 @@ def get_payment_detail(
     if not payment:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy giao dịch thanh toán.")
     return format_payment_response(payment)
+
+
+@app.post("/api/v1/payments/internal/booking/{booking_id}/cancel", tags=["Internal"])
+def cancel_pending_payments_for_booking(booking_id: int, db: Session = Depends(get_db)):
+    """Đồng bộ hủy các giao dịch PENDING khi Booking Service hủy đơn giữ chỗ."""
+    rows = db.query(Payment).filter(Payment.booking_id == booking_id, Payment.status == PaymentStatus.PENDING).all()
+    for r in rows:
+        r.status = PaymentStatus.CANCELLED
+    if rows:
+        db.commit()
+    return {"booking_id": booking_id, "cancelled_count": len(rows)}

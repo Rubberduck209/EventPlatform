@@ -38,9 +38,6 @@ class ApprovalStatus(str, enum.Enum):
 class User(Base):
     """Bảng tài khoản người dùng của hệ thống."""
     __tablename__ = "users"
-    __table_args__ = (
-        Index("ix_user_role_organizer", "role", "created_by_organizer_id"),
-    )
 
     id = Column(BigInteger, primary_key=True, index=True, autoincrement=True)
     email = Column(String(191), unique=True, nullable=False, index=True)
@@ -55,15 +52,37 @@ class User(Base):
     auth_provider = Column(String(20), default="LOCAL", nullable=False)  # "LOCAL" hoặc "GOOGLE"
     avatar_url = Column(String(255), nullable=True)
 
-    # Nếu là tài khoản STAFF: lưu ID của Organizer quản lý nhân viên này
-    created_by_organizer_id = Column(BigInteger, nullable=True, index=True)
-
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now(), nullable=False)
 
     # Quan hệ nội bộ
     organizer_profile = relationship("OrganizerProfile", back_populates="user", uselist=False, cascade="all, delete-orphan")
+    staff_profile = relationship(
+        "StaffProfile",
+        foreign_keys="[StaffProfile.user_id]",
+        back_populates="user",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
     staff_assignments = relationship("EventStaffAssignment", back_populates="staff_user", cascade="all, delete-orphan")
+
+
+class StaffProfile(Base):
+    """Hồ sơ nhân viên gắn với từng Ban tổ chức (tách biệt danh sách nhân sự mỗi tổ chức)."""
+    __tablename__ = "staff_profiles"
+    __table_args__ = (
+        UniqueConstraint("organizer_id", "username", name="uk_staff_org_username"),
+        Index("idx_staff_organizer", "organizer_id"),
+    )
+
+    user_id = Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    organizer_id = Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    username = Column(String(100), nullable=False)
+    created_at = Column(DateTime, server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now(), nullable=False)
+
+    user = relationship("User", foreign_keys=[user_id], back_populates="staff_profile")
+    organizer = relationship("User", foreign_keys=[organizer_id])
 
 
 class OrganizerProfile(Base):

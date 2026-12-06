@@ -1,8 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../api';
 import ToastNotification from './ToastNotification';
+import { formatDateTimeVN } from './DateTimePicker';
 
 const cleanName = (val) => (val ? String(val).replace(/\s*\([^)]*\)/g, '').trim() : '');
+
+const VNPAY_BANKS = [
+  { code: 'NCB', label: 'NCB' },
+  { code: '', label: 'Chọn trên cổng VNPay' },
+  { code: 'VNPAYQR', label: 'VNPAY-QR' },
+  { code: 'VNBANK', label: 'ATM nội địa' },
+  { code: 'INTCARD', label: 'Thẻ quốc tế' },
+  { code: 'VIETCOMBANK', label: 'Vietcombank' },
+  { code: 'VIETINBANK', label: 'VietinBank' },
+  { code: 'BIDV', label: 'BIDV' },
+  { code: 'TECHCOMBANK', label: 'Techcombank' },
+  { code: 'MBBANK', label: 'MB Bank' },
+  { code: 'ACB', label: 'ACB' },
+  { code: 'TPBANK', label: 'TPBank' },
+  { code: 'SACOMBANK', label: 'Sacombank' },
+];
 
 export default function CustomerView({ user, onProfileUpdated, onLogout }) {
   const [profile, setProfile] = useState(null);
@@ -12,6 +29,9 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
 
   // Public Events State
   const [events, setEvents] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [eventSearch, setEventSearch] = useState('');
+  const [eventCategoryFilter, setEventCategoryFilter] = useState('');
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [seatMap, setSeatMap] = useState([]);
   const [selectedTicketTypeId, setSelectedTicketTypeId] = useState('');
@@ -35,6 +55,12 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
   // Payments State
   const [myPayments, setMyPayments] = useState([]);
   const [payLoading, setPayLoading] = useState(false);
+  const [selectedBankCode, setSelectedBankCode] = useState('NCB');
+
+  // Cancel Ticket / Refund Reason Modal State
+  const [cancelModal, setCancelModal] = useState(null); // { mode: 'refund' | 'hold', payment?, ticket?, bookingId, amount? }
+  const [cancelTicketReason, setCancelTicketReason] = useState('');
+  const [cancelSubmitting, setCancelSubmitting] = useState(false);
 
   // Payment Modal Window State (Cửa sổ thanh toán VNPay & Giữ chỗ 10 phút)
   const [paymentModal, setPaymentModal] = useState(null);
@@ -70,8 +96,12 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
 
   const fetchPublicEvents = async () => {
     try {
-      const list = await api.getPublicEvents();
+      const [list, cats] = await Promise.all([
+        api.getPublicEvents(),
+        api.getCategories().catch(() => [])
+      ]);
       setEvents(list || []);
+      setCategories(cats || []);
     } catch (err) {
       console.error(err);
     }
@@ -138,6 +168,15 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
       await fetchMyTickets();
     } catch (err) {
       setMsg({ text: err.message, type: 'error' });
+      if (selectedEvent) {
+        api.getEventSeatStatus(selectedEvent.id).then((st) => {
+          setSeatStatus(st);
+          const takenSet = new Set([...(st?.held_seats || []), ...(st?.sold_seats || [])]);
+          if (takenSet.size > 0) {
+            setSelectedSeats((prev) => prev.filter((code) => !takenSet.has(code)));
+          }
+        }).catch(() => null);
+      }
     } finally {
       setTransferringTicket(false);
     }
@@ -436,7 +475,7 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
         payment_method: 'VNPAY_SANDBOX',
         idempotency_key: idempotencyKey,
         order_desc: `Thanh toan don giu cho ${bookingId} - ${validatedOrder.quantity}x ${cleanName(validatedOrder.ticket_type_name)}`,
-        bank_code: 'NCB'
+        bank_code: selectedBankCode || null
       });
 
       // 3. Mở Cửa sổ Thanh toán (Payment Modal) trực tiếp để khách hàng thao tác
@@ -467,31 +506,24 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
       }
     } catch (err) {
       setMsg({ text: err.message, type: 'error' });
+      if (selectedEvent) {
+        api.getEventSeatStatus(selectedEvent.id).then((st) => {
+          setSeatStatus(st);
+          const takenSet = new Set([...(st?.held_seats || []), ...(st?.sold_seats || [])]);
+          if (takenSet.size > 0) {
+            setSelectedSeats((prev) => prev.filter((code) => !takenSet.has(code)));
+          }
+        }).catch(() => null);
+      }
     } finally {
       setPayLoading(false);
     }
   };
 
   // Hủy giữ chỗ từ Cửa sổ Thanh toán
-  const handleCancelBookingFromModal = async () => {
+  const handleCancelBookingFromModal = () => {
     if (!paymentModal) return;
-    if (!window.confirm('Bạn có chắc chắn muốn hủy đơn giữ chỗ này? Chỗ ngồi sẽ được trả lại cho khách hàng khác.')) return;
-    setCancellingModalBooking(true);
-    setMsg({ text: '', type: '' });
-    try {
-      await api.cancelBooking(paymentModal.bookingId, user.id);
-      setPaymentModal(null);
-      setPaymentSuccessData(null);
-      setMsg({ text: 'Đã hủy đơn giữ chỗ. Ghế đã được hoàn trả lại kho.', type: 'success' });
-      await Promise.all([fetchMyBookings(), fetchMyPayments()]);
-      if (selectedEvent) {
-        api.getEventSeatStatus(selectedEvent.id).then(setSeatStatus).catch(() => null);
-      }
-    } catch (err) {
-      setMsg({ text: err.message, type: 'error' });
-    } finally {
-      setCancellingModalBooking(false);
-    }
+    openCancelHoldModal(paymentModal.bookingId);
   };
 
   // Mở lại Cửa sổ Thanh toán từ Danh sách Đơn giữ chỗ
@@ -523,20 +555,13 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
     });
   };
 
-  const handleCancelBooking = async (bookingId) => {
-    if (!window.confirm(`Bạn có chắc chắn muốn hủy đơn giữ chỗ #${bookingId}? Ghế sẽ được hoàn trả cho người khác.`)) return;
-    setMsg({ text: '', type: '' });
-    try {
-      await api.cancelBooking(bookingId, user.id);
-      setMsg({ text: `Đã hủy đơn giữ chỗ #${bookingId}. Ghế đã được trả lại kho.`, type: 'success' });
-      await Promise.all([fetchMyBookings(), fetchMyPayments()]);
-      if (selectedEvent) {
-        const statusData = await api.getEventSeatStatus(selectedEvent.id).catch(() => null);
-        if (statusData) setSeatStatus(statusData);
-      }
-    } catch (err) {
-      setMsg({ text: err.message, type: 'error' });
-    }
+  const openCancelHoldModal = (bookingId) => {
+    setCancelModal({ mode: 'hold', bookingId });
+    setCancelTicketReason('');
+  };
+
+  const handleCancelBooking = (bookingId) => {
+    openCancelHoldModal(bookingId);
   };
 
   const handleConfirmIPN = async (paymentCode) => {
@@ -545,7 +570,7 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
       const res = await api.simulateVNPayIPN({
         payment_code: paymentCode,
         response_code: '00',
-        bank_code: 'NCB'
+        bank_code: selectedBankCode || 'NCB'
       });
       setMsg({
         text: `Kết quả xử lý VNPay IPN: [${res.RspCode}] ${res.Message}`,
@@ -557,21 +582,84 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
     }
   };
 
-  const handleRefundPayment = async (payment) => {
-    const reason = window.prompt('Nhập lý do yêu cầu hoàn tiền:', 'Khách hàng hủy vé trước hạn theo chính sách');
-    if (!reason) return;
+  const handleRefundPayment = (payment, ticket = null) => {
+    setCancelModal({
+      mode: 'refund',
+      payment,
+      ticket,
+      bookingId: payment.booking_id,
+      amount: payment.amount,
+    });
+    setCancelTicketReason('');
+  };
+
+  const handleOpenCancelFromTicket = (ticket) => {
+    const matchedPayment = myPayments.find(
+      (p) => Number(p.booking_id) === Number(ticket.booking_id) && p.status === 'SUCCESS'
+    );
+    if (!matchedPayment) {
+      setMsg({
+        text: `Không tìm thấy giao dịch thanh toán hợp lệ cho đơn #${ticket.booking_id}. Vui lòng kiểm tra tab Thanh toán.`,
+        type: 'error',
+      });
+      return;
+    }
+    handleRefundPayment(matchedPayment, ticket);
+  };
+
+  const handleSubmitCancelModal = async (e) => {
+    e.preventDefault();
+    if (!cancelModal) return;
+    const reasonText = cancelTicketReason.trim();
+    if (reasonText.length < 3) {
+      setMsg({ text: 'Vui lòng nhập lý do hủy vé (tối thiểu 3 ký tự).', type: 'error' });
+      return;
+    }
+
+    setCancelSubmitting(true);
     setMsg({ text: '', type: '' });
     try {
-      const res = await api.refundPayment(payment.id, {
-        reason: reason.trim()
-      });
-      setMsg({
-        text: `Đã hoàn tiền ${Number(res.refund_amount).toLocaleString('vi-VN')} đ cho giao dịch ${payment.payment_code}.`,
-        type: 'success'
-      });
-      await Promise.all([fetchMyPayments(), fetchMyBookings()]);
+      if (cancelModal.mode === 'hold') {
+        await api.cancelBooking(cancelModal.bookingId, user.id);
+        setMsg({ text: `Đã hủy đơn giữ chỗ #${cancelModal.bookingId}. Ghế đã được trả lại kho.`, type: 'success' });
+        if (paymentModal && Number(paymentModal.bookingId) === Number(cancelModal.bookingId)) {
+          setPaymentModal(null);
+          setPaymentSuccessData(null);
+        }
+        await Promise.all([fetchMyBookings(), fetchMyPayments()]);
+        if (selectedEvent) {
+          const statusData = await api.getEventSeatStatus(selectedEvent.id).catch(() => null);
+          if (statusData) setSeatStatus(statusData);
+        }
+      } else {
+        const res = await api.refundPayment(cancelModal.payment.id, {
+          reason: reasonText,
+        });
+        setMsg({
+          text: `Đã hủy vé và hoàn tiền ${Number(res.refund_amount).toLocaleString('vi-VN')} đ cho đơn #${cancelModal.bookingId}. Mã QR cũ đã bị vô hiệu hóa.`,
+          type: 'success',
+        });
+        await Promise.all([fetchMyPayments(), fetchMyBookings(), fetchMyTickets()]);
+        if (selectedEvent) {
+          const statusData = await api.getEventSeatStatus(selectedEvent.id).catch(() => null);
+          if (statusData) setSeatStatus(statusData);
+        }
+      }
+      setCancelModal(null);
+      setCancelTicketReason('');
     } catch (err) {
       setMsg({ text: err.message, type: 'error' });
+      if (selectedEvent) {
+        api.getEventSeatStatus(selectedEvent.id).then((st) => {
+          setSeatStatus(st);
+          const takenSet = new Set([...(st?.held_seats || []), ...(st?.sold_seats || [])]);
+          if (takenSet.size > 0) {
+            setSelectedSeats((prev) => prev.filter((code) => !takenSet.has(code)));
+          }
+        }).catch(() => null);
+      }
+    } finally {
+      setCancelSubmitting(false);
     }
   };
 
@@ -622,6 +710,15 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
       if (onProfileUpdated) onProfileUpdated();
     } catch (err) {
       setMsg({ text: err.message, type: 'error' });
+      if (selectedEvent) {
+        api.getEventSeatStatus(selectedEvent.id).then((st) => {
+          setSeatStatus(st);
+          const takenSet = new Set([...(st?.held_seats || []), ...(st?.sold_seats || [])]);
+          if (takenSet.size > 0) {
+            setSelectedSeats((prev) => prev.filter((code) => !takenSet.has(code)));
+          }
+        }).catch(() => null);
+      }
     } finally {
       setLoading(false);
     }
@@ -629,17 +726,32 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
 
   return (
     <div style={{ minHeight: '100vh', background: '#f8fafc' }}>
-      <header className="system-bar" style={{ padding: '0.85rem 2rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '2rem' }}>
-          <div className="system-brand" style={{ fontSize: '1.1rem' }}>
-            <span className="system-dot"></span>
-            <span>EventHub</span>
+      <header className="customer-topbar">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+            <span
+              style={{
+                width: 30,
+                height: 30,
+                borderRadius: 8,
+                background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)',
+                color: '#fff',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: 800,
+                fontSize: '0.82rem',
+              }}
+            >
+              EH
+            </span>
+            <span style={{ fontWeight: 800, fontSize: '1rem', color: '#ffffff' }}>EventHub</span>
           </div>
 
-          <nav style={{ display: 'flex', gap: '0.4rem' }}>
+          <nav style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
             <button
               type="button"
-              className={`portal-switch-btn ${tab === 'events' ? 'active' : ''}`}
+              className={`customer-nav-btn ${tab === 'events' ? 'active' : ''}`}
               onClick={() => {
                 setTab('events');
                 setSelectedEvent(null);
@@ -649,7 +761,7 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
             </button>
             <button
               type="button"
-              className={`portal-switch-btn ${tab === 'bookings' ? 'active' : ''}`}
+              className={`customer-nav-btn ${tab === 'bookings' ? 'active' : ''}`}
               onClick={() => {
                 setTab('bookings');
                 fetchMyBookings();
@@ -660,7 +772,7 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
             </button>
             <button
               type="button"
-              className={`portal-switch-btn ${tab === 'tickets' ? 'active' : ''}`}
+              className={`customer-nav-btn ${tab === 'tickets' ? 'active' : ''}`}
               onClick={() => {
                 setTab('tickets');
                 fetchMyTickets();
@@ -670,7 +782,7 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
             </button>
             <button
               type="button"
-              className={`portal-switch-btn ${tab === 'payments' ? 'active' : ''}`}
+              className={`customer-nav-btn ${tab === 'payments' ? 'active' : ''}`}
               onClick={() => {
                 setTab('payments');
                 fetchMyPayments();
@@ -680,24 +792,29 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
             </button>
             <button
               type="button"
-              className={`portal-switch-btn ${tab === 'profile' ? 'active' : ''}`}
+              className={`customer-nav-btn ${tab === 'profile' ? 'active' : ''}`}
               onClick={() => setTab('profile')}
             >
-              Hồ sơ cá nhân
+              Hồ sơ
             </button>
             <button
               type="button"
-              className={`portal-switch-btn ${tab === 'upgrade' ? 'active' : ''}`}
+              className={`customer-nav-btn ${tab === 'upgrade' ? 'active' : ''}`}
               onClick={() => setTab('upgrade')}
             >
-              Đăng ký Ban tổ chức
+              Làm Ban tổ chức
             </button>
           </nav>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-          <span style={{ fontSize: '0.84rem', fontWeight: 600 }}>{cleanName(user.full_name)}</span>
-          <button type="button" className="btn btn-outline" onClick={onLogout} style={{ padding: '0.35rem 0.75rem', fontSize: '0.78rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <span style={{ fontSize: '0.84rem', fontWeight: 600, color: '#e2e8f0' }}>{cleanName(user.full_name)}</span>
+          <button
+            type="button"
+            className="btn landing-btn-ghost"
+            onClick={onLogout}
+            style={{ padding: '0.35rem 0.75rem', fontSize: '0.78rem' }}
+          >
             Đăng xuất
           </button>
         </div>
@@ -706,49 +823,101 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
       <div className="layout-customer">
         <ToastNotification msg={msg} onClose={() => setMsg({ text: '', type: '' })} />
 
-        {tab === 'events' && !selectedEvent && (
+        <div key={`${tab}-${selectedEvent ? selectedEvent.id : 'list'}`} className="tab-panel-animate">
+        {tab === 'events' && !selectedEvent && (() => {
+          const kw = eventSearch.trim().toLowerCase();
+          const filteredEvents = events.filter((ev) => {
+            const matchCategory = !eventCategoryFilter || String(ev.category_id) === String(eventCategoryFilter);
+            const matchKeyword = !kw ||
+              (ev.title || '').toLowerCase().includes(kw) ||
+              (ev.venue_name || '').toLowerCase().includes(kw) ||
+              (ev.category_name || '').toLowerCase().includes(kw);
+            return matchCategory && matchKeyword;
+          });
+
+          return (
           <div className="card">
-            <div className="card-header">
-              <span className="card-title">Sự kiện đang mở bán</span>
+            <div className="card-header" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
+              <span className="card-title">Sự kiện</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <input
+                  type="text"
+                  className="form-input"
+                  style={{ width: 240, height: 36, padding: '0.35rem 0.7rem', fontSize: '0.84rem' }}
+                  placeholder="Tìm sự kiện, địa điểm..."
+                  value={eventSearch}
+                  onChange={(e) => setEventSearch(e.target.value)}
+                />
+                {categories.length > 0 && (
+                  <select
+                    className="form-input"
+                    style={{ width: 'auto', height: 36, padding: '0.35rem 0.7rem', fontSize: '0.84rem' }}
+                    value={eventCategoryFilter}
+                    onChange={(e) => setEventCategoryFilter(e.target.value)}
+                  >
+                    <option value="">Tất cả danh mục</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                )}
+                {(eventSearch || eventCategoryFilter) && (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    style={{ height: 36, padding: '0 0.7rem', fontSize: '0.8rem' }}
+                    onClick={() => {
+                      setEventSearch('');
+                      setEventCategoryFilter('');
+                    }}
+                  >
+                    Xóa lọc
+                  </button>
+                )}
+              </div>
             </div>
 
-            {events.length === 0 ? (
+            {filteredEvents.length === 0 ? (
               <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem' }}>
-                Hiện chưa có sự kiện nào đang mở bán.
+                {events.length === 0 ? 'Chưa có sự kiện đang mở bán.' : 'Không tìm thấy sự kiện phù hợp.'}
               </div>
             ) : (
+              <div style={{ overflowX: 'auto' }}>
               <table className="data-table">
                 <thead>
                   <tr>
                     <th>Sự kiện</th>
                     <th>Địa điểm</th>
-                    <th>Thời gian</th>
-                    <th>Trạng thái</th>
-                    <th style={{ textAlign: 'right' }}>Chi tiết</th>
+                    <th style={{ width: 155 }}>Thời gian</th>
+                    <th style={{ width: 115 }}>Trạng thái</th>
+                    <th style={{ width: 110, textAlign: 'right' }}>Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {events.map((ev) => (
+                  {filteredEvents.map((ev) => (
                     <tr key={ev.id}>
                       <td>
-                        <strong>{ev.title}</strong>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                        <div style={{ fontWeight: 700 }}>{ev.title}</div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 2 }}>
                           {ev.category_name || ''}
                         </div>
                       </td>
                       <td>{ev.venue_name}</td>
-                      <td style={{ fontSize: '0.82rem' }}>
-                        {new Date(ev.start_time).toLocaleString('vi-VN')}
+                      <td style={{ fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
+                        <div style={{ fontWeight: 600 }}>{formatDateTimeVN(ev.start_time)}</div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                          → {formatDateTimeVN(ev.end_time)}
+                        </div>
                       </td>
-                      <td>
+                      <td style={{ whiteSpace: 'nowrap' }}>
                         {(() => {
                           const now = Date.now();
                           const sMs = ev.start_time ? new Date(ev.start_time).getTime() : 0;
                           const eMs = ev.end_time ? new Date(ev.end_time).getTime() : 0;
-                          let label = 'Công bố';
+                          let label = 'Mở bán';
                           let cls = 'badge-APPROVED';
                           if (ev.status === 'CANCELLED') {
-                            label = 'Đang hủy';
+                            label = 'Đã hủy';
                             cls = 'badge-REJECTED';
                           } else if (ev.status === 'COMPLETED' || (eMs && now > eMs)) {
                             label = 'Đã kết thúc';
@@ -760,23 +929,25 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
                           return <span className={`badge ${cls}`}>{label}</span>;
                         })()}
                       </td>
-                      <td style={{ textAlign: 'right' }}>
+                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                         <button
                           type="button"
-                          className="btn btn-outline"
-                          style={{ padding: '0.3rem 0.75rem', fontSize: '0.78rem' }}
+                          className="btn btn-blue"
+                          style={{ padding: '0.32rem 0.75rem', fontSize: '0.78rem', whiteSpace: 'nowrap' }}
                           onClick={() => handleSelectEvent(ev.id)}
                         >
-                          Xem sơ đồ & vé →
+                          Chọn vé
                         </button>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </div>
-        )}
+          );
+        })()}
 
         {tab === 'events' && selectedEvent && (
           <div className="card">
@@ -788,14 +959,17 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
                 <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: 2 }}>
                   {selectedEvent.venue_name} — {selectedEvent.venue_address}
                 </div>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 3 }}>
+                  {formatDateTimeVN(selectedEvent.start_time)} → {formatDateTimeVN(selectedEvent.end_time)}
+                </div>
               </div>
               <button
                 type="button"
                 className="btn btn-outline"
-                style={{ padding: '0.32rem 0.75rem', fontSize: '0.78rem' }}
+                style={{ padding: '0.32rem 0.75rem', fontSize: '0.78rem', whiteSpace: 'nowrap' }}
                 onClick={() => setSelectedEvent(null)}
               >
-                ← Quay lại danh sách
+                ← Quay lại
               </button>
             </div>
 
@@ -1036,12 +1210,13 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
             })}
 
             {selectedEvent.ticket_types?.length > 0 && (
-              <form onSubmit={handleValidateTicket} style={{ padding: '1rem', background: 'var(--bg-page)', borderRadius: 8, border: '1px solid var(--border)' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '2fr 120px auto auto', gap: '0.75rem', alignItems: 'end' }}>
+              <form onSubmit={handleValidateTicket} style={{ padding: '1rem', background: 'var(--bg-page)', borderRadius: 10, border: '1px solid var(--border)' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 100px auto', gap: '0.75rem', alignItems: 'end' }}>
                   <div>
                     <label className="form-label">Hạng vé</label>
                     <select
                       className="form-input"
+                      style={{ height: 40 }}
                       value={selectedTicketTypeId}
                       onChange={(e) => {
                         const newTypeId = e.target.value;
@@ -1057,27 +1232,15 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
                         }
                       }}
                     >
-                      {selectedEvent.ticket_types.map((tt) => {
-                        const z = seatMap?.find((item) => item.id === tt.zone_id) || selectedEvent?.zones?.find((item) => item.id === tt.zone_id);
-                        const isSeated = z?.zone_type === 'SEATED';
-                        return (
-                          <option key={tt.id} value={tt.id}>
-                            {cleanName(tt.name)} [{isSeated ? 'Ghế ngồi' : 'Vé đứng'}] — {Number(tt.current_price || 0).toLocaleString('vi-VN')} đ
-                            {tt.student_email_domain ? ` • Yêu cầu ${tt.student_email_domain}` : ''}
-                          </option>
-                        );
-                      })}
+                      {selectedEvent.ticket_types.map((tt) => (
+                        <option key={tt.id} value={tt.id}>
+                          {cleanName(tt.name)} — {Number(tt.current_price || 0).toLocaleString('vi-VN')} đ
+                        </option>
+                      ))}
                     </select>
-                    {selectedTicketType && (selectedTicketType.sale_start_time || selectedTicketType.sale_end_time) && (
-                      <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: 4 }}>
-                        ⏰ Mở bán: {new Date(selectedTicketType.sale_start_time || selectedTicketType.created_at).toLocaleString('vi-VN')} → {new Date(selectedTicketType.sale_end_time || selectedEvent.start_time).toLocaleString('vi-VN')}
-                      </div>
-                    )}
                   </div>
                   <div>
-                    <label className="form-label">
-                      Số lượng {isSeatedTicket && <span style={{ color: '#2563eb', fontSize: '0.75rem' }}>(Tự động)</span>}
-                    </label>
+                    <label className="form-label">Số lượng</label>
                     <input
                       type="number"
                       min="1"
@@ -1085,7 +1248,7 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
                       className="form-input"
                       value={quantity}
                       readOnly={isSeatedTicket}
-                      style={isSeatedTicket ? { background: '#f1f5f9', cursor: 'not-allowed' } : {}}
+                      style={{ height: 40, ...(isSeatedTicket ? { background: '#f1f5f9', cursor: 'not-allowed' } : {}) }}
                       onChange={(e) => {
                         if (!isSeatedTicket) {
                           setQuantity(Math.max(1, Number(e.target.value)));
@@ -1098,27 +1261,58 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
                     type="submit"
                     className="btn btn-outline"
                     disabled={isSeatedTicket && selectedSeats.length === 0}
-                    style={isSeatedTicket && selectedSeats.length === 0 ? { opacity: 0.6, cursor: 'not-allowed' } : {}}
-                    title={isSeatedTicket && selectedSeats.length === 0 ? "Vui lòng chọn ghế trên sơ đồ trước" : ""}
+                    style={{
+                      height: 40,
+                      whiteSpace: 'nowrap',
+                      ...(isSeatedTicket && selectedSeats.length === 0 ? { opacity: 0.6, cursor: 'not-allowed' } : {}),
+                    }}
                   >
-                    Kiểm tra giá vé
+                    Kiểm tra giá
                   </button>
-                  {validatedOrder && (
+                </div>
+
+                {validatedOrder && (
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '1fr auto',
+                      gap: '0.75rem',
+                      alignItems: 'end',
+                      marginTop: '0.85rem',
+                      paddingTop: '0.85rem',
+                      borderTop: '1px solid var(--border)',
+                    }}
+                  >
+                    <div>
+                      <label className="form-label">Ngân hàng</label>
+                      <select
+                        className="form-input"
+                        style={{ height: 40 }}
+                        value={selectedBankCode}
+                        onChange={(e) => setSelectedBankCode(e.target.value)}
+                      >
+                        {VNPAY_BANKS.map((b) => (
+                          <option key={b.code || 'ALL'} value={b.code}>
+                            {b.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                     <button
                       type="button"
-                      className="btn btn-primary"
+                      className="btn btn-blue"
+                      style={{ height: 40, padding: '0 1.25rem', whiteSpace: 'nowrap' }}
                       disabled={payLoading}
                       onClick={handleCreateVNPayPayment}
                     >
-                      {payLoading ? 'Đang giữ chỗ...' : 'Giữ chỗ & Thanh toán VNPay →'}
+                      {payLoading ? 'Đang xử lý...' : 'Giữ chỗ và thanh toán'}
                     </button>
-                  )}
-                </div>
+                  </div>
+                )}
 
                 {isSeatedTicket && selectedSeats.length > 0 && (
-                  <div style={{ marginTop: '0.75rem', padding: '0.6rem 0.85rem', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 6, color: '#15803d', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                    <span>✓</span>
-                    <span>Đã chọn <strong>{selectedSeats.length}</strong> ghế: <strong>{selectedSeats.join(', ')}</strong> (Khu vực: {cleanName(selectedZone?.name)})</span>
+                  <div style={{ marginTop: '0.75rem', padding: '0.55rem 0.8rem', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 6, color: '#15803d', fontSize: '0.82rem' }}>
+                    Ghế đã chọn ({selectedSeats.length}): <strong>{selectedSeats.join(', ')}</strong>
                   </div>
                 )}
               </form>
@@ -1129,25 +1323,21 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
         {tab === 'bookings' && (
           <div className="card">
             <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <span className="card-title">Danh sách Đơn giữ chỗ (Booking Service - Cổng 8003)</span>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 2 }}>
-                  Mỗi đơn giữ chỗ có hiệu lực trong 10 phút. Nếu không thanh toán kịp, ghế/vé sẽ được tự động giải phóng.
-                </div>
-              </div>
+              <span className="card-title">Đơn giữ chỗ</span>
               <button
                 type="button"
                 className="btn btn-outline"
-                style={{ padding: '0.3rem 0.7rem', fontSize: '0.78rem' }}
+                style={{ padding: '0.32rem 0.75rem', fontSize: '0.78rem' }}
                 onClick={() => {
                   fetchMyBookings();
                   fetchMyPayments();
                 }}
               >
-                ↻ Làm mới
+                Làm mới
               </button>
             </div>
 
+            <div style={{ overflowX: 'auto' }}>
             <table className="data-table">
               <thead>
                 <tr>
@@ -1164,7 +1354,7 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
                 {myBookings.length === 0 ? (
                   <tr>
                     <td colSpan="7" style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem' }}>
-                      Chưa có đơn đặt giữ chỗ nào.
+                      Chưa có đơn giữ chỗ
                     </td>
                   </tr>
                 ) : (
@@ -1176,7 +1366,7 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
                     const isCancelled = !isConfirmed && !isExpired && b.status === 'CANCELLED';
                     const isPending = !isConfirmed && !isExpired && !isCancelled;
                     const badgeClass = isConfirmed ? 'badge-APPROVED' : isPending ? 'badge-PENDING' : 'badge-REJECTED';
-                    const statusLabel = isConfirmed ? 'ĐÃ THANH TOÁN' : isPending ? 'ĐANG GIỮ CHỖ' : isExpired ? 'HẾT HẠN' : 'ĐÃ HỦY';
+                    const statusLabel = isConfirmed ? 'Đã thanh toán' : isPending ? 'Đang giữ chỗ' : isExpired ? 'Hết hạn' : 'Đã hủy';
 
                     return (
                       <tr key={b.booking_id}>
@@ -1185,63 +1375,55 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
                         <td style={{ fontSize: '0.8rem' }}>
                           {(b.items || []).map((it, idx) => (
                             <div key={idx}>
-                              • {it.seat_id ? `Ghế ${it.seat_id}` : `Vé đứng`} (Hạng {it.ticket_type_id}): {it.quantity}x {Number(it.unit_price).toLocaleString('vi-VN')} đ
+                              {it.seat_id ? `Ghế ${it.seat_id}` : 'Vé đứng'} • {it.quantity} × {Number(it.unit_price).toLocaleString('vi-VN')} đ
                             </div>
                           ))}
                         </td>
-                        <td><strong>{Number(b.total_amount).toLocaleString('vi-VN')} đ</strong></td>
-                        <td style={{ fontSize: '0.78rem' }}>
-                          <div>Tạo: {new Date(b.created_at).toLocaleString('vi-VN')}</div>
-                          <div style={{ color: isPending ? '#d97706' : 'var(--text-muted)', fontWeight: isPending ? 600 : 400 }}>
-                            Hết hạn: {new Date(b.expires_at).toLocaleString('vi-VN')}
-                          </div>
+                        <td style={{ whiteSpace: 'nowrap' }}><strong>{Number(b.total_amount).toLocaleString('vi-VN')} đ</strong></td>
+                        <td style={{ fontSize: '0.78rem', whiteSpace: 'nowrap' }}>
+                          <div>{formatDateTimeVN(b.created_at)}</div>
+                          {isPending && (
+                            <div style={{ color: '#d97706', fontWeight: 600, marginTop: 2 }}>
+                              Hết hạn: {formatDateTimeVN(b.expires_at)}
+                            </div>
+                          )}
                         </td>
-                        <td>
+                        <td style={{ whiteSpace: 'nowrap' }}>
                           <span className={`badge ${badgeClass}`}>{statusLabel}</span>
                         </td>
-                        <td style={{ textAlign: 'right' }}>
+                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                           {isPending && (
-                            <div style={{ display: 'inline-flex', gap: '0.4rem' }}>
+                            <div style={{ display: 'inline-flex', gap: '0.35rem' }}>
                               <button
                                 type="button"
-                                className="btn btn-outline"
-                                style={{ padding: '0.28rem 0.65rem', fontSize: '0.76rem', color: '#dc2626', borderColor: '#fca5a5' }}
+                                className="btn btn-danger"
+                                style={{ padding: '0.28rem 0.65rem', fontSize: '0.76rem', whiteSpace: 'nowrap' }}
                                 onClick={() => handleCancelBooking(b.booking_id)}
                               >
-                                Hủy chỗ
+                                Hủy
                               </button>
                               <button
                                 type="button"
-                                className="btn btn-primary"
-                                style={{ padding: '0.28rem 0.65rem', fontSize: '0.76rem' }}
+                                className="btn btn-blue"
+                                style={{ padding: '0.28rem 0.7rem', fontSize: '0.76rem', whiteSpace: 'nowrap' }}
                                 onClick={() => handleOpenPaymentModalForBooking(b)}
                               >
-                                Thanh toán →
+                                Thanh toán
                               </button>
                             </div>
                           )}
                           {isConfirmed && (
-                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
-                              <span style={{ fontSize: '0.78rem', color: 'var(--success)', fontWeight: 600 }}>
-                                ✓ Đã thanh toán
-                              </span>
-                              <button
-                                type="button"
-                                className="btn btn-outline"
-                                style={{ padding: '0.24rem 0.6rem', fontSize: '0.74rem' }}
-                                onClick={() => {
-                                  setTab('tickets');
-                                  fetchMyTickets();
-                                }}
-                              >
-                                🎟️ Vé của tôi
-                              </button>
-                            </div>
-                          )}
-                          {isExpired && (
-                            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                              Đã trả lại kho
-                            </span>
+                            <button
+                              type="button"
+                              className="btn btn-outline"
+                              style={{ padding: '0.26rem 0.65rem', fontSize: '0.76rem', whiteSpace: 'nowrap' }}
+                              onClick={() => {
+                                setTab('tickets');
+                                fetchMyTickets();
+                              }}
+                            >
+                              Xem vé
+                            </button>
                           )}
                         </td>
                       </tr>
@@ -1250,40 +1432,36 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
                 )}
               </tbody>
             </table>
+            </div>
           </div>
         )}
 
         {tab === 'tickets' && (
           <div className="card">
             <div className="card-header">
-              <div>
-                <span className="card-title">Vé của tôi (Ticket Service - Cổng 8005)</span>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 2 }}>
-                  Mỗi vé điện tử được gắn chữ ký số chống giả HMAC-SHA256. Bấm "🔍 Zoom vé" để phóng to mã QR khi qua cổng soát vé.
-                </div>
-              </div>
+              <span className="card-title">Vé của tôi</span>
               <button
                 type="button"
                 className="btn btn-outline"
-                style={{ padding: '0.3rem 0.7rem', fontSize: '0.78rem' }}
+                style={{ padding: '0.32rem 0.75rem', fontSize: '0.78rem' }}
                 onClick={fetchMyTickets}
               >
-                ↻ Làm mới
+                Làm mới
               </button>
             </div>
 
             {myTickets.length === 0 ? (
               <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2.5rem' }}>
-                Chưa có vé điện tử nào được phát hành. Hãy đặt vé và hoàn tất thanh toán để nhận vé QR!
+                Chưa có vé điện tử nào
               </div>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '1rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))', gap: '1rem' }}>
                 {myTickets.map((t) => {
                   const isIssued = t.status === 'ISSUED';
                   const isCheckedIn = t.status === 'CHECKED_IN';
                   const isCancelled = t.status === 'CANCELLED';
                   const badgeClass = isIssued ? 'badge-APPROVED' : isCheckedIn ? 'badge-PENDING' : 'badge-REJECTED';
-                  const statusLabel = isIssued ? 'HỢP LỆ (CHƯA QUA CỔNG)' : isCheckedIn ? 'ĐÃ CHECK-IN' : 'ĐÃ HỦY';
+                  const statusLabel = isIssued ? 'Hợp lệ' : isCheckedIn ? 'Đã vào cổng' : 'Đã hủy';
                   const evObj = events.find((e) => String(e.id) === String(t.event_id));
 
                   return (
@@ -1294,7 +1472,7 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
                         borderRadius: 10,
                         padding: '1rem',
                         background: isCancelled ? '#f8fafc' : '#fff',
-                        opacity: isCancelled ? 0.75 : 1,
+                        opacity: isCancelled ? 0.72 : 1,
                         display: 'flex',
                         flexDirection: 'column',
                         gap: '0.75rem',
@@ -1305,8 +1483,8 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
                           <div className="mono" style={{ fontWeight: 700, fontSize: '0.9rem', color: '#1e293b' }}>
                             {t.ticket_code}
                           </div>
-                          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                            {evObj ? evObj.title : `Sự kiện #${t.event_id}`} • Đơn #{t.booking_id}
+                          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                            {evObj ? evObj.title : `Sự kiện #${t.event_id}`}
                           </div>
                         </div>
                         <span className={`badge ${badgeClass}`}>{statusLabel}</span>
@@ -1315,10 +1493,10 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
                       <div style={{ display: 'flex', gap: '0.85rem', alignItems: 'center' }}>
                         <div
                           onClick={() => setZoomModalTicket(t)}
-                          title="Bấm để phóng to Vé điện tử"
+                          title="Phóng to mã QR"
                           style={{
-                            width: 112,
-                            height: 112,
+                            width: 104,
+                            height: 104,
                             border: '1px solid #e2e8f0',
                             borderRadius: 8,
                             padding: 4,
@@ -1340,43 +1518,21 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
                         <div style={{ fontSize: '0.8rem', flex: 1, display: 'flex', flexDirection: 'column', gap: '0.28rem' }}>
                           <div>
                             <span style={{ color: 'var(--text-muted)' }}>Chủ vé: </span>
-                            <strong>{t.owner_name}</strong>
+                            <strong>{cleanName(t.owner_name)}</strong>
                           </div>
                           <div>
                             <span style={{ color: 'var(--text-muted)' }}>Vị trí: </span>
-                            <strong>{t.seat_id ? `Ghế ${t.seat_id}` : 'Vé đứng'}</strong> (Hạng #{t.ticket_type_id})
-                          </div>
-                          <div>
-                            <span style={{ color: 'var(--text-muted)' }}>Phiên bản QR: </span>
-                            <span className="mono">v{t.qr_version}</span>
+                            <strong>{t.seat_id ? `Ghế ${t.seat_id}` : 'Vé đứng'}</strong>
                           </div>
                           <div>
                             <span style={{ color: 'var(--text-muted)' }}>Phát hành: </span>
-                            <span>{t.issued_at ? new Date(t.issued_at).toLocaleString('vi-VN') : '-'}</span>
+                            <span>{t.issued_at ? formatDateTimeVN(t.issued_at) : '—'}</span>
                           </div>
                           {isCheckedIn && t.checked_in_at && (
                             <div style={{ color: '#16a34a', fontWeight: 600 }}>
-                              ✓ Vào cổng: {new Date(t.checked_in_at).toLocaleString('vi-VN')}
+                              Vào cổng: {formatDateTimeVN(t.checked_in_at)}
                             </div>
                           )}
-                        </div>
-                      </div>
-
-                      <div style={{ background: '#f8fafc', padding: '0.45rem 0.6rem', borderRadius: 6, border: '1px dashed #cbd5e1' }}>
-                        <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginBottom: 2 }}>
-                          Chuỗi QR ký số (Dùng để quét tại cổng Check-in):
-                        </div>
-                        <div
-                          className="mono"
-                          style={{
-                            fontSize: '0.7rem',
-                            wordBreak: 'break-all',
-                            maxHeight: 36,
-                            overflow: 'hidden',
-                            color: '#334155',
-                          }}
-                        >
-                          {t.qr_text}
                         </div>
                       </div>
 
@@ -1387,32 +1543,42 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
                           style={{ padding: '0.32rem 0.6rem', fontSize: '0.76rem', flex: 1, fontWeight: 600, color: '#1d4ed8', borderColor: '#93c5fd', background: '#eff6ff' }}
                           onClick={() => setZoomModalTicket(t)}
                         >
-                          🔍 Zoom vé
+                          Phóng to QR
                         </button>
                         <button
                           type="button"
                           className="btn btn-outline"
                           style={{ padding: '0.32rem 0.6rem', fontSize: '0.76rem', flex: 1 }}
                           onClick={() => {
-                            navigator.clipboard?.writeText(t.qr_text);
-                            setMsg({ text: `Đã sao chép chuỗi QR ký số của vé ${t.ticket_code}.`, type: 'success' });
+                            navigator.clipboard?.writeText(t.qr_url || t.qr_text);
+                            setMsg({ text: `Đã sao chép link QR của vé ${t.ticket_code}.`, type: 'success' });
                           }}
                         >
                           📋 Copy QR
                         </button>
                         {isIssued && (
-                          <button
-                            type="button"
-                            className="btn btn-primary"
-                            style={{ padding: '0.32rem 0.6rem', fontSize: '0.76rem', flex: 1 }}
-                            onClick={() => {
-                              setTransferModalTicket(t);
-                              setTransferToUserId('');
-                              setTransferToOwnerName('');
-                            }}
-                          >
-                            ⇄ Sang nhượng
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              className="btn btn-primary"
+                              style={{ padding: '0.32rem 0.6rem', fontSize: '0.76rem', flex: 1 }}
+                              onClick={() => {
+                                setTransferModalTicket(t);
+                                setTransferToUserId('');
+                                setTransferToOwnerName('');
+                              }}
+                            >
+                              ⇄ Sang nhượng
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-outline"
+                              style={{ padding: '0.32rem 0.6rem', fontSize: '0.76rem', color: '#dc2626', borderColor: '#fca5a5', background: '#fef2f2' }}
+                              onClick={() => handleOpenCancelFromTicket(t)}
+                            >
+                              ✕ Hủy vé
+                            </button>
+                          </>
                         )}
                       </div>
                     </div>
@@ -1425,8 +1591,12 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
               const zt = zoomModalTicket;
               const isIssued = zt.status === 'ISSUED';
               const isCheckedIn = zt.status === 'CHECKED_IN';
-              const badgeClass = isIssued ? 'badge-APPROVED' : isCheckedIn ? 'badge-PENDING' : 'badge-REJECTED';
-              const statusLabel = isIssued ? 'HỢP LỆ (CHƯA QUA CỔNG)' : isCheckedIn ? 'ĐÃ CHECK-IN' : 'ĐÃ HỦY';
+              const statusLabel = isIssued ? 'Hợp lệ' : isCheckedIn ? 'Đã vào cổng' : 'Đã hủy';
+              const statusStyle = isIssued
+                ? { background: 'rgba(16, 185, 129, 0.2)', color: '#a7f3d0', border: '1px solid rgba(16, 185, 129, 0.35)' }
+                : isCheckedIn
+                  ? { background: 'rgba(245, 158, 11, 0.2)', color: '#fde68a', border: '1px solid rgba(245, 158, 11, 0.35)' }
+                  : { background: 'rgba(239, 68, 68, 0.2)', color: '#fecaca', border: '1px solid rgba(239, 68, 68, 0.35)' };
               const evObj = events.find((e) => String(e.id) === String(zt.event_id));
 
               return (
@@ -1436,6 +1606,7 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
                     position: 'fixed',
                     inset: 0,
                     background: 'rgba(15, 23, 42, 0.72)',
+                    backdropFilter: 'blur(4px)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -1444,119 +1615,147 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
                   }}
                 >
                   <div
-                    className="card"
+                    className="auth-modal-box"
                     onClick={(e) => e.stopPropagation()}
                     style={{
-                      maxWidth: 460,
+                      maxWidth: 420,
                       width: '100%',
-                      margin: 0,
-                      padding: '1.35rem',
-                      borderRadius: 14,
-                      boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)',
+                      background: '#ffffff',
+                      borderRadius: 16,
+                      overflow: 'hidden',
+                      boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.45)',
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.85rem' }}>
-                      <div>
-                        <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#2563eb', letterSpacing: '0.04em' }}>
-                          EVENTHUB E-TICKET PASS
-                        </div>
-                        <h3 style={{ fontSize: '1.1rem', fontWeight: 800, margin: '0.15rem 0 0', color: '#0f172a' }}>
+                    {/* Header Navy–Blue */}
+                    <div
+                      style={{
+                        background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #1d4ed8 100%)',
+                        padding: '1.15rem 1.25rem',
+                        color: '#ffffff',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
+                        <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0, color: '#ffffff', lineHeight: 1.35 }}>
                           {evObj ? evObj.title : `Sự kiện #${zt.event_id}`}
                         </h3>
+                        <button
+                          type="button"
+                          onClick={() => setZoomModalTicket(null)}
+                          aria-label="Đóng"
+                          style={{
+                            background: 'rgba(255, 255, 255, 0.14)',
+                            color: '#ffffff',
+                            border: 'none',
+                            borderRadius: 8,
+                            width: 28,
+                            height: 28,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                            fontSize: '0.9rem',
+                            flexShrink: 0,
+                          }}
+                        >
+                          ✕
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        className="btn btn-outline"
-                        style={{ padding: '0.2rem 0.55rem', fontSize: '0.8rem' }}
-                        onClick={() => setZoomModalTicket(null)}
-                      >
-                        ✕
-                      </button>
-                    </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
-                      <span className="mono" style={{ fontSize: '1rem', fontWeight: 800, color: '#1e293b' }}>
-                        {zt.ticket_code}
-                      </span>
-                      <span className={`badge ${badgeClass}`}>{statusLabel}</span>
-                    </div>
-
-                    {/* Khung QR phóng to chuẩn nét để Camera quét trực tiếp */}
-                    <div
-                      style={{
-                        background: '#ffffff',
-                        border: '2px solid #e2e8f0',
-                        borderRadius: 12,
-                        padding: '1rem',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        marginBottom: '1rem',
-                      }}
-                    >
-                      <img
-                        src={api.getTicketQrUrl(zt.ticket_code, zt.qr_version)}
-                        alt={zt.ticket_code}
-                        style={{ width: 270, height: 270, objectFit: 'contain', imageRendering: 'pixelated' }}
-                      />
-                      <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.5rem', textAlign: 'center' }}>
-                        Đưa mã QR này trước Camera quét vé tại cổng sự kiện (Phiên bản QR: <strong className="mono">v{zt.qr_version}</strong>)
-                      </div>
-                    </div>
-
-                    {/* Thông tin chi tiết vé */}
-                    <div
-                      style={{
-                        background: '#f8fafc',
-                        border: '1px solid #e2e8f0',
-                        borderRadius: 10,
-                        padding: '0.85rem 1rem',
-                        fontSize: '0.84rem',
-                        display: 'grid',
-                        gridTemplateColumns: '1fr 1fr',
-                        gap: '0.6rem',
-                        marginBottom: '1rem',
-                      }}
-                    >
-                      <div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Chủ sở hữu</div>
-                        <strong>{zt.owner_name}</strong>
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Vị trí / Hạng vé</div>
-                        <strong>{zt.seat_id ? `Ghế ${zt.seat_id}` : 'Vé đứng'} (Hạng #{zt.ticket_type_id})</strong>
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Mã đơn đặt vé</div>
-                        <strong>#{zt.booking_id}</strong>
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Thời gian phát hành</div>
-                        <strong>{zt.issued_at ? new Date(zt.issued_at).toLocaleString('vi-VN') : '-'}</strong>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.7rem', gap: '0.5rem' }}>
+                        <span className="mono" style={{ fontSize: '0.88rem', fontWeight: 600, color: 'rgba(255, 255, 255, 0.92)' }}>
+                          {zt.ticket_code}
+                        </span>
+                        <span
+                          style={{
+                            ...statusStyle,
+                            padding: '0.18rem 0.6rem',
+                            borderRadius: 999,
+                            fontSize: '0.72rem',
+                            fontWeight: 600,
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {statusLabel}
+                        </span>
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', gap: '0.5rem' }}>
-                      <button
-                        type="button"
-                        className="btn btn-outline"
-                        style={{ flex: 1, padding: '0.5rem' }}
-                        onClick={() => {
-                          navigator.clipboard?.writeText(zt.qr_text);
-                          setMsg({ text: `Đã sao chép chuỗi QR ký số của vé ${zt.ticket_code}.`, type: 'success' });
+                    {/* Body */}
+                    <div style={{ padding: '1.25rem' }}>
+                      {/* Khung QR */}
+                      <div
+                        style={{
+                          background: '#ffffff',
+                          border: '1px solid #e2e8f0',
+                          borderRadius: 12,
+                          padding: '1rem',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          marginBottom: '1rem',
+                          boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
                         }}
                       >
-                        📋 Copy chuỗi QR
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        style={{ flex: 1, padding: '0.5rem' }}
-                        onClick={() => setZoomModalTicket(null)}
+                        <img
+                          src={api.getTicketQrUrl(zt.ticket_code, zt.qr_version)}
+                          alt={zt.ticket_code}
+                          style={{ width: 248, height: 248, objectFit: 'contain', imageRendering: 'pixelated' }}
+                        />
+                      </div>
+
+                      {/* Thông tin vé */}
+                      <div
+                        style={{
+                          background: '#f8fafc',
+                          border: '1px solid #e2e8f0',
+                          borderRadius: 10,
+                          padding: '0.85rem 1rem',
+                          fontSize: '0.84rem',
+                          display: 'grid',
+                          gridTemplateColumns: '1fr 1fr',
+                          gap: '0.65rem 1rem',
+                          marginBottom: '1rem',
+                        }}
                       >
-                        Đóng cửa sổ
-                      </button>
+                        <div>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginBottom: '0.1rem' }}>Chủ vé</div>
+                          <div style={{ fontWeight: 600, color: '#0f172a' }}>{cleanName(zt.owner_name)}</div>
+                        </div>
+                        <div>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginBottom: '0.1rem' }}>Vị trí</div>
+                          <div style={{ fontWeight: 600, color: '#0f172a' }}>{zt.seat_id ? `Ghế ${zt.seat_id}` : 'Vé đứng'}</div>
+                        </div>
+                        <div>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginBottom: '0.1rem' }}>Mã đơn</div>
+                          <div className="mono" style={{ fontWeight: 600, color: '#0f172a' }}>#{zt.booking_id}</div>
+                        </div>
+                        <div>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginBottom: '0.1rem' }}>Phát hành</div>
+                          <div style={{ fontWeight: 600, color: '#0f172a' }}>{formatDateTimeVN(zt.issued_at) || '—'}</div>
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', gap: '0.6rem' }}>
+                        <button
+                          type="button"
+                          className="btn btn-outline"
+                          style={{ flex: 1, padding: '0.55rem' }}
+                          onClick={() => {
+                            navigator.clipboard?.writeText(zt.qr_url || zt.qr_text);
+                            setMsg({ text: `Đã sao chép link QR của vé ${zt.ticket_code}.`, type: 'success' });
+                          }}
+                        >
+                          Sao chép link QR
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-blue"
+                          style={{ flex: 1, padding: '0.55rem' }}
+                          onClick={() => setZoomModalTicket(null)}
+                        >
+                          Đóng
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1636,9 +1835,10 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
         {tab === 'payments' && (
           <div className="card">
             <div className="card-header">
-              <span className="card-title">Lịch sử Giao dịch VNPay</span>
+              <span className="card-title">Lịch sử thanh toán</span>
             </div>
 
+            <div style={{ overflowX: 'auto' }}>
             <table className="data-table">
               <thead>
                 <tr>
@@ -1655,7 +1855,7 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
                 {myPayments.length === 0 ? (
                   <tr>
                     <td colSpan="7" style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem' }}>
-                      Chưa có giao dịch thanh toán nào.
+                      Chưa có giao dịch
                     </td>
                   </tr>
                 ) : (
@@ -1665,70 +1865,81 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
                     const isBookingExpired = relatedBooking ? (relatedBooking.status === 'EXPIRED' || relatedBooking.status === 'CANCELLED') : false;
                     const isTimeExpired = p.created_at && (Date.now() - new Date(p.created_at).getTime()) > 10 * 60 * 1000;
                     const isExpired = p.status === 'EXPIRED' || (p.status === 'PENDING' && (isBookingExpired || isTimeExpired));
+                    const payStatusLabel = isExpired
+                      ? 'Hết hạn'
+                      : p.status === 'SUCCESS'
+                      ? 'Thành công'
+                      : p.status === 'CANCELLED'
+                      ? 'Đã hủy'
+                      : p.status === 'FAILED'
+                      ? 'Thất bại'
+                      : 'Chờ thanh toán';
 
                     return (
                       <tr key={p.id}>
-                        <td className="mono">
+                        <td className="mono" style={{ whiteSpace: 'nowrap' }}>
                           <strong>{p.payment_code}</strong>
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                            {p.payment_method}
-                          </div>
                         </td>
-                        <td className="mono">Đơn #{p.booking_id}</td>
-                        <td style={{ fontSize: '0.78rem' }}>
-                          <div>Tạo đơn: {new Date(p.created_at).toLocaleString('vi-VN')}</div>
+                        <td className="mono" style={{ whiteSpace: 'nowrap' }}>#{p.booking_id}</td>
+                        <td style={{ fontSize: '0.78rem', whiteSpace: 'nowrap' }}>
+                          <div>{formatDateTimeVN(p.created_at)}</div>
                           {p.paid_at && (
-                            <div style={{ color: 'var(--success)', fontWeight: 600 }}>
-                              Thanh toán: {new Date(p.paid_at).toLocaleString('vi-VN')}
+                            <div style={{ color: 'var(--success)', fontWeight: 600, marginTop: 2 }}>
+                              TT: {formatDateTimeVN(p.paid_at)}
                             </div>
                           )}
                         </td>
-                        <td><strong>{Number(p.amount).toLocaleString('vi-VN')} đ</strong></td>
-                        <td>
-                          {isExpired ? (
-                            <span className="badge badge-REJECTED">HẾT HẠN</span>
-                          ) : (
-                            <span className={`badge ${p.status === 'SUCCESS' ? 'badge-APPROVED' : 'badge-PENDING'}`}>
-                              {p.status}
-                            </span>
-                          )}
+                        <td style={{ whiteSpace: 'nowrap' }}><strong>{Number(p.amount).toLocaleString('vi-VN')} đ</strong></td>
+                        <td style={{ whiteSpace: 'nowrap' }}>
+                          <span className={`badge ${isExpired || p.status === 'CANCELLED' || p.status === 'FAILED' ? 'badge-REJECTED' : p.status === 'SUCCESS' ? 'badge-APPROVED' : 'badge-PENDING'}`}>
+                            {payStatusLabel}
+                          </span>
                         </td>
-                        <td style={{ fontSize: '0.8rem' }}>
+                        <td style={{ fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
                           {refundedTotal > 0 ? `${refundedTotal.toLocaleString('vi-VN')} đ` : '—'}
                         </td>
-                        <td style={{ textAlign: 'right' }}>
+                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                           {p.status === 'PENDING' && !isExpired && (
-                            <div style={{ display: 'inline-flex', gap: '0.4rem' }}>
-                              <a
-                                href={`http://localhost:8004/api/v1/payments/${p.id}/checkout`}
-                                className="btn btn-primary"
-                                style={{ padding: '0.28rem 0.65rem', fontSize: '0.76rem', textDecoration: 'none' }}
-                              >
-                                Mở VNPay →
-                              </a>
-                              <button
-                                type="button"
-                                className="btn btn-outline"
-                                style={{ padding: '0.28rem 0.65rem', fontSize: '0.76rem' }}
-                                onClick={() => handleConfirmIPN(p.payment_code)}
-                              >
-                                Test IPN
-                              </button>
-                            </div>
-                          )}
-                          {isExpired && (
-                            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                              Đã hết hạn thanh toán
-                            </span>
+                            <button
+                              type="button"
+                              className="btn btn-blue"
+                              style={{ padding: '0.28rem 0.75rem', fontSize: '0.76rem', whiteSpace: 'nowrap' }}
+                              onClick={() => {
+                                if (relatedBooking) {
+                                  handleOpenPaymentModalForBooking(relatedBooking);
+                                  return;
+                                }
+                                const expTime = p.created_at
+                                  ? new Date(p.created_at).getTime() + 10 * 60 * 1000
+                                  : Date.now() + 10 * 60 * 1000;
+                                const remaining = Math.max(0, Math.floor((expTime - Date.now()) / 1000));
+                                setPayRemainingSec(remaining);
+                                setPaymentSuccessData(null);
+                                setPaymentModal({
+                                  payment: p,
+                                  bookingId: p.booking_id,
+                                  expiresAt: expTime,
+                                  eventTitle: `Đơn đặt vé #${p.booking_id}`,
+                                  venueName: '',
+                                  ticketTypeName: 'Vé sự kiện',
+                                  seats: [],
+                                  quantity: 1,
+                                  totalAmount: Number(p.amount),
+                                  unitPrice: Number(p.amount),
+                                });
+                              }}
+                            >
+                              Thanh toán
+                            </button>
                           )}
                           {p.status === 'SUCCESS' && refundedTotal < Number(p.amount) && (
                             <button
                               type="button"
-                              className="btn btn-outline"
-                              style={{ padding: '0.28rem 0.65rem', fontSize: '0.76rem' }}
+                              className="btn btn-danger"
+                              style={{ padding: '0.28rem 0.65rem', fontSize: '0.76rem', whiteSpace: 'nowrap' }}
                               onClick={() => handleRefundPayment(p)}
                             >
-                              Hoàn tiền
+                              Hủy vé &amp; Hoàn tiền
                             </button>
                           )}
                         </td>
@@ -1738,20 +1949,21 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
                 )}
               </tbody>
             </table>
+            </div>
           </div>
         )}
 
         {tab === 'profile' && (
           <div className="card">
             <div className="card-header">
-              <span className="card-title">Hồ sơ tài khoản</span>
-              <span className="badge badge-APPROVED">{user.status}</span>
+              <span className="card-title">Hồ sơ cá nhân</span>
+              <span className="badge badge-APPROVED">{user.status === 'ACTIVE' ? 'Hoạt động' : user.status}</span>
             </div>
 
             <table className="data-table">
               <tbody>
                 <tr>
-                  <td style={{ color: 'var(--text-muted)', width: 220 }}>Mã tài khoản</td>
+                  <td style={{ color: 'var(--text-muted)', width: 200 }}>Mã tài khoản</td>
                   <td className="mono">#{user.id}</td>
                 </tr>
                 <tr>
@@ -1759,21 +1971,17 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
                   <td><strong>{cleanName(user.full_name)}</strong></td>
                 </tr>
                 <tr>
-                  <td style={{ color: 'var(--text-muted)' }}>Địa chỉ Email</td>
+                  <td style={{ color: 'var(--text-muted)' }}>Email</td>
                   <td>{user.email}</td>
                 </tr>
                 <tr>
                   <td style={{ color: 'var(--text-muted)' }}>Số điện thoại</td>
                   <td>{user.phone || 'Chưa cập nhật'}</td>
                 </tr>
-                <tr>
-                  <td style={{ color: 'var(--text-muted)' }}>Vai trò</td>
-                  <td><span className="badge badge-CUSTOMER">{user.role}</span></td>
-                </tr>
                 {user.created_at && (
                   <tr>
-                    <td style={{ color: 'var(--text-muted)' }}>Thời gian tạo tài khoản</td>
-                    <td style={{ fontSize: '0.84rem' }}>{new Date(user.created_at).toLocaleString('vi-VN')}</td>
+                    <td style={{ color: 'var(--text-muted)' }}>Ngày tạo</td>
+                    <td style={{ fontSize: '0.84rem' }}>{formatDateTimeVN(user.created_at)}</td>
                   </tr>
                 )}
               </tbody>
@@ -1784,35 +1992,43 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
         {tab === 'upgrade' && (
           <div className="card">
             <div className="card-header">
-              <span className="card-title">Đăng ký trở thành Đối tác Tổ chức Sự kiện</span>
-              {profile && <span className={`badge badge-${profile.approval_status}`}>{profile.approval_status}</span>}
+              <span className="card-title">Đăng ký Ban tổ chức</span>
+              {profile && (
+                <span className={`badge badge-${profile.approval_status}`}>
+                  {profile.approval_status === 'APPROVED' ? 'Đã duyệt' : profile.approval_status === 'REJECTED' ? 'Từ chối' : 'Chờ duyệt'}
+                </span>
+              )}
             </div>
 
             {profile ? (
               <table className="data-table">
                 <tbody>
                   <tr>
-                    <td style={{ color: 'var(--text-muted)', width: 220 }}>Tên doanh nghiệp / tổ chức</td>
+                    <td style={{ color: 'var(--text-muted)', width: 200 }}>Đơn vị tổ chức</td>
                     <td><strong>{cleanName(profile.organization_name)}</strong></td>
                   </tr>
                   <tr>
                     <td style={{ color: 'var(--text-muted)' }}>Mã số thuế</td>
-                    <td>{profile.tax_code || 'Không cung cấp'}</td>
+                    <td>{profile.tax_code || '—'}</td>
                   </tr>
                   <tr>
-                    <td style={{ color: 'var(--text-muted)' }}>Số điện thoại liên hệ</td>
+                    <td style={{ color: 'var(--text-muted)' }}>Số điện thoại</td>
                     <td>{profile.contact_phone}</td>
                   </tr>
                   <tr>
-                    <td style={{ color: 'var(--text-muted)' }}>Trạng thái xét duyệt</td>
-                    <td><span className={`badge badge-${profile.approval_status}`}>{profile.approval_status}</span></td>
+                    <td style={{ color: 'var(--text-muted)' }}>Trạng thái</td>
+                    <td>
+                      <span className={`badge badge-${profile.approval_status}`}>
+                        {profile.approval_status === 'APPROVED' ? 'Đã duyệt' : profile.approval_status === 'REJECTED' ? 'Từ chối' : 'Chờ duyệt'}
+                      </span>
+                    </td>
                   </tr>
                 </tbody>
               </table>
             ) : (
               <form onSubmit={handleSubmit} style={{ maxWidth: 540 }}>
                 <div className="form-group">
-                  <label className="form-label">Tên Doanh nghiệp / Đơn vị Tổ chức</label>
+                  <label className="form-label">Tên đơn vị tổ chức</label>
                   <input
                     type="text"
                     required
@@ -1865,6 +2081,7 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
             )}
           </div>
         )}
+        </div>
       </div>
 
       {/* ==============================================================================
@@ -1978,8 +2195,26 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
                   </div>
                 </div>
 
-                {/* Nút chuyển sang cổng thanh toán VNPay */}
+                {/* Chọn ngân hàng & Nút chuyển sang cổng thanh toán VNPay */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '1.15rem' }}>
+                  <div>
+                    <label className="form-label" style={{ fontSize: '0.78rem', marginBottom: '0.3rem', display: 'block' }}>
+                      Chọn ngân hàng / Phương thức VNPay
+                    </label>
+                    <select
+                      className="form-input"
+                      style={{ width: '100%', padding: '0.5rem 0.7rem', fontSize: '0.84rem' }}
+                      value={selectedBankCode}
+                      onChange={(e) => setSelectedBankCode(e.target.value)}
+                    >
+                      {VNPAY_BANKS.map((b) => (
+                        <option key={b.code || 'ALL'} value={b.code}>
+                          {b.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
                   <button
                     type="button"
                     className="btn btn-primary"
@@ -1995,7 +2230,10 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
                       background: 'linear-gradient(135deg, #1d4ed8, #2563eb)'
                     }}
                     onClick={() => {
-                      if (paymentModal.payment?.payment_url) {
+                      if (paymentModal.payment?.id) {
+                        const qs = selectedBankCode ? `?bank_code=${encodeURIComponent(selectedBankCode)}` : '';
+                        window.location.href = `http://localhost:8004/api/v1/payments/${paymentModal.payment.id}/checkout${qs}`;
+                      } else if (paymentModal.payment?.payment_url) {
                         window.location.href = paymentModal.payment.payment_url;
                       }
                     }}
@@ -2094,6 +2332,112 @@ export default function CustomerView({ user, onProfileUpdated, onLogout }) {
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ==================== MODAL HỦY VÉ & NHẬP LÝ DO ==================== */}
+      {cancelModal && (
+        <div className="modal-overlay" style={{ zIndex: 1300 }} onClick={() => !cancelSubmitting && setCancelModal(null)}>
+          <div className="modal-content" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              className="modal-close-btn"
+              onClick={() => !cancelSubmitting && setCancelModal(null)}
+              aria-label="Đóng"
+            >
+              &times;
+            </button>
+
+            <h3 style={{ fontSize: '1.12rem', fontWeight: 700, color: '#dc2626', margin: '0 0 0.3rem' }}>
+              {cancelModal.mode === 'refund' ? 'Hủy vé & Yêu cầu hoàn tiền' : `Hủy đơn giữ chỗ #${cancelModal.bookingId}`}
+            </h3>
+            <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', margin: '0 0 1rem', lineHeight: 1.5 }}>
+              {cancelModal.mode === 'refund'
+                ? 'Vé QR thuộc đơn này sẽ bị vô hiệu hóa ngay lập tức và tiền sẽ được hoàn lại theo chính sách.'
+                : 'Chỗ ngồi đang giữ sẽ được giải phóng ngay để khách hàng khác có thể đặt.'}
+            </p>
+
+            <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: '0.75rem 0.9rem', marginBottom: '1rem', fontSize: '0.82rem', display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: 'var(--text-muted)' }}>Mã đơn hàng:</span>
+                <strong>#{cancelModal.bookingId}</strong>
+              </div>
+              {cancelModal.ticket && (
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Mã vé QR:</span>
+                  <strong className="mono">{cancelModal.ticket.ticket_code}</strong>
+                </div>
+              )}
+              {cancelModal.payment && (
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Số tiền hoàn dự kiến:</span>
+                  <strong style={{ color: '#16a34a' }}>{Number(cancelModal.amount || 0).toLocaleString('vi-VN')} đ</strong>
+                </div>
+              )}
+            </div>
+
+            <form onSubmit={handleSubmitCancelModal}>
+              <div className="form-group" style={{ marginBottom: '0.75rem' }}>
+                <label className="form-label">Chọn nhanh lý do</label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                  {[
+                    'Bận việc đột xuất không thể tham dự',
+                    'Đặt nhầm ngày hoặc nhầm vị trí ghế',
+                    'Thay đổi kế hoạch cá nhân',
+                  ].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      className="btn btn-outline"
+                      style={{
+                        padding: '0.26rem 0.55rem',
+                        fontSize: '0.74rem',
+                        background: cancelTicketReason === preset ? '#eff6ff' : '#fff',
+                        borderColor: cancelTicketReason === preset ? '#2563eb' : '#cbd5e1',
+                        color: cancelTicketReason === preset ? '#1d4ed8' : '#334155',
+                      }}
+                      onClick={() => setCancelTicketReason(preset)}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Lý do hủy vé <span style={{ color: '#dc2626' }}>*</span></label>
+                <textarea
+                  required
+                  minLength={3}
+                  maxLength={255}
+                  rows={3}
+                  className="form-input"
+                  style={{ resize: 'vertical', fontFamily: 'inherit' }}
+                  placeholder="Nhập lý do hủy vé của bạn (tối thiểu 3 ký tự)..."
+                  value={cancelTicketReason}
+                  onChange={(e) => setCancelTicketReason(e.target.value)}
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.55rem', marginTop: '1rem' }}>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  disabled={cancelSubmitting}
+                  onClick={() => setCancelModal(null)}
+                >
+                  Đóng
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-danger"
+                  disabled={cancelSubmitting || cancelTicketReason.trim().length < 3}
+                >
+                  {cancelSubmitting ? 'Đang xử lý...' : (cancelModal.mode === 'refund' ? 'Xác nhận Hủy & Hoàn tiền' : 'Xác nhận Hủy chỗ')}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

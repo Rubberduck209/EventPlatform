@@ -18,6 +18,12 @@ class UserLoginRequest(BaseModel):
     password: str = Field(..., example="admin123")
 
 
+class StaffLoginRequest(BaseModel):
+    organizer_code: str = Field(..., example="ORG-006", description="Mã Ban tổ chức (VD: ORG-006 hoặc 6)")
+    username: str = Field(..., example="staff", description="Tên đăng nhập nhân viên")
+    password: str = Field(..., example="123456")
+
+
 class GoogleAuthRequest(BaseModel):
     """Payload gửi lên từ frontend sau khi người dùng đăng nhập Google."""
     id_token: str = Field(..., description="Google ID Token nhận được từ Google OAuth / One Tap SDK")
@@ -77,9 +83,10 @@ class OrganizerProfileResponse(BaseModel):
 # ==================== EVENT STAFF SCHEMAS ====================
 
 class StaffCreateRequest(BaseModel):
-    """Ban tổ chức tạo tài khoản riêng biệt cho Nhân viên (STAFF)."""
-    email: EmailStr = Field(..., example="staff01@tdtu.edu.vn")
-    password: str = Field(..., min_length=6, example="StaffPassword123@")
+    """Ban tổ chức tạo tài khoản riêng biệt cho Nhân viên (STAFF) bằng tên đăng nhập (không yêu cầu định dạng email)."""
+    username: Optional[str] = Field(None, min_length=2, max_length=100, example="staff1")
+    email: Optional[str] = Field(None, min_length=2, max_length=191, example="staff1")
+    password: str = Field(..., min_length=6, example="123456")
     full_name: str = Field(..., min_length=2, max_length=100, example="Nguyễn Văn Nhân Viên")
     phone: Optional[str] = Field(None, example="0987654321")
 
@@ -89,11 +96,13 @@ class StaffUserResponse(BaseModel):
 
     id: int
     org_staff_id: Optional[int] = None
+    username: Optional[str] = None
     email: str
     full_name: str
     phone: Optional[str] = None
     role: UserRole
     status: UserStatus
+    organizer_id: Optional[int] = None
     created_by_organizer_id: Optional[int] = None
     created_at: datetime
 
@@ -101,7 +110,8 @@ class StaffUserResponse(BaseModel):
 class StaffAssignRequest(BaseModel):
     event_id: int = Field(..., example=1, description="ID sự kiện bên Event Service")
     event_title: Optional[str] = Field("TDTU Music Festival 2027", example="TDTU Music Festival 2027", description="Tên sự kiện")
-    staff_email: EmailStr = Field(..., example="staff01@example.com", description="Email của nhân viên cần phân công")
+    staff_username: Optional[str] = Field(None, example="staff1", description="Tên đăng nhập của nhân viên cần phân công")
+    staff_email: Optional[str] = Field(None, example="staff1", description="Tên đăng nhập hoặc email của nhân viên cần phân công")
     staff_role_title: str = Field(
         default="Nhân viên Soát vé Cổng A",
         example="Nhân viên Soát vé Cổng A",

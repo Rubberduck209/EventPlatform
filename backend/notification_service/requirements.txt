@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+pymysql
+cryptography
+python-dotenv
+jinja2
+
+prometheus-fastapi-instrumentator>=7.0.0
+
+requests>=2.28.0

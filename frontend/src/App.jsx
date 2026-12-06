@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Navbar from './components/Navbar';
+import LandingPage from './components/LandingPage';
 import AuthModal from './components/AuthModal';
 import CustomerView from './components/CustomerView';
 import OrganizerView from './components/OrganizerView';
@@ -20,7 +21,13 @@ import {
 export default function App() {
   const [user, setUser] = useState(null);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [authInitialTab, setAuthInitialTab] = useState('login');
   const [sessionNotice, setSessionNotice] = useState(null);
+
+  const openAuthModal = (tab = 'login') => {
+    setAuthInitialTab(typeof tab === 'string' ? tab : 'login');
+    setIsAuthOpen(true);
+  };
 
   const handleLogout = (expiredReason = false) => {
     removeStoredToken();
@@ -104,27 +111,9 @@ export default function App() {
     <div>
       {!user ? (
         <>
-          <Navbar onOpenAuth={() => setIsAuthOpen(true)} />
-
-          <main style={{ maxWidth: 920, margin: '4rem auto', padding: '0 1.25rem' }}>
-            <ToastNotification msg={sessionNotice} onClose={() => setSessionNotice(null)} />
-            <div className="card" style={{ padding: '3.5rem 2rem', textAlign: 'center' }}>
-              <h1 style={{ fontSize: '2.1rem', fontWeight: 800, marginBottom: '0.85rem', letterSpacing: '-0.02em' }}>
-                Nền Tảng Quản Lý Sự Kiện & Bán Vé Trực Tuyến
-              </h1>
-              <p style={{ maxWidth: 580, margin: '0 auto 2rem', color: 'var(--text-secondary)', fontSize: '0.96rem', lineHeight: 1.6 }}>
-                Hệ thống quản lý định danh, phân quyền tổ chức sự kiện và kiểm soát vé điện tử tập trung. Đăng nhập bằng tài khoản hoặc Google để truy cập không gian làm việc của bạn.
-              </p>
-              <button
-                type="button"
-                className="btn btn-primary"
-                style={{ padding: '0.75rem 1.75rem', fontSize: '0.95rem' }}
-                onClick={() => setIsAuthOpen(true)}
-              >
-                Đăng nhập vào hệ thống
-              </button>
-            </div>
-          </main>
+          <Navbar onOpenAuth={openAuthModal} />
+          <ToastNotification msg={sessionNotice} onClose={() => setSessionNotice(null)} />
+          <LandingPage onOpenAuth={openAuthModal} />
         </>
       ) : (
         <>
@@ -137,6 +126,7 @@ export default function App() {
 
       <AuthModal
         isOpen={isAuthOpen}
+        initialTab={authInitialTab}
         onClose={() => setIsAuthOpen(false)}
         onAuthSuccess={handleAuthSuccess}
       />

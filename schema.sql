@@ -4,7 +4,8 @@
 -- KIẾN TRÚC: Database-per-Service (MySQL 8.0+)
 -- FILE: schema.sql (Bao gồm Cấu trúc Bảng & Dữ liệu Mẫu Seed Test)
 -- ==============================================================================
-
+SET NAMES utf8mb4;
+SET CHARACTER SET utf8mb4;
 
 -- ==============================================================================
 -- 1. IDENTITY SERVICE DATABASE
@@ -14,6 +15,7 @@ CREATE DATABASE IF NOT EXISTS `identity_db` CHARACTER SET utf8mb4 COLLATE utf8mb
 USE `identity_db`;
 
 DROP TABLE IF EXISTS `event_staff_assignments`;
+DROP TABLE IF EXISTS `staff_profiles`;
 DROP TABLE IF EXISTS `organizer_profiles`;
 DROP TABLE IF EXISTS `users`;
 
@@ -29,14 +31,12 @@ CREATE TABLE `users` (
     `google_id` VARCHAR(100) DEFAULT NULL,
     `auth_provider` VARCHAR(20) NOT NULL DEFAULT 'LOCAL',
     `avatar_url` VARCHAR(255) DEFAULT NULL,
-    `created_by_organizer_id` BIGINT UNSIGNED DEFAULT NULL COMMENT 'Organizer quản lý nhân viên này (nếu role=STAFF)',
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_users_email` (`email`),
     UNIQUE KEY `uk_users_google_id` (`google_id`),
-    KEY `idx_users_role_status` (`role`, `status`),
-    KEY `idx_users_organizer` (`created_by_organizer_id`)
+    KEY `idx_users_role_status` (`role`, `status`)
 ) ENGINE=InnoDB;
 
 -- Hồ sơ ban tổ chức (cần Admin phê duyệt)
@@ -53,6 +53,20 @@ CREATE TABLE `organizer_profiles` (
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`user_id`),
     CONSTRAINT `fk_organizer_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Hồ sơ nhân viên theo từng Ban tổ chức (tách biệt danh sách nhân sự mỗi tổ chức)
+CREATE TABLE `staff_profiles` (
+    `user_id` BIGINT UNSIGNED NOT NULL,
+    `organizer_id` BIGINT UNSIGNED NOT NULL COMMENT 'Ban tổ chức sở hữu nhân viên này',
+    `username` VARCHAR(100) NOT NULL COMMENT 'Tên đăng nhập nhân viên trong phạm vi Ban tổ chức',
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`user_id`),
+    UNIQUE KEY `uk_staff_org_username` (`organizer_id`, `username`),
+    KEY `idx_staff_organizer` (`organizer_id`),
+    CONSTRAINT `fk_staff_profile_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_staff_profile_organizer` FOREIGN KEY (`organizer_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- Phân công nhân viên cho từng sự kiện và quyền hạn
@@ -76,20 +90,24 @@ CREATE TABLE `event_staff_assignments` (
 -- Mật khẩu mặc định cho tất cả các tài khoản mẫu: 123456
 -- Chuỗi hash chuẩn bcrypt: $2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy
 -- ==============================================================================
-INSERT INTO `users` (`id`, `email`, `password_hash`, `full_name`, `phone`, `role`, `status`, `auth_provider`, `created_by_organizer_id`) VALUES
-(1, 'admin', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Quản Trị Viên Hệ Thống', '0999999999', 'ADMIN', 'ACTIVE', 'LOCAL', NULL),
-(2, 'admin@platform.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Platform Administrator', '0999999999', 'ADMIN', 'ACTIVE', 'LOCAL', NULL),
-(3, 'customer1@gmail.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Nguyễn Văn An', '0901111222', 'CUSTOMER', 'ACTIVE', 'LOCAL', NULL),
-(4, 'customer2@gmail.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Trần Thị Bích', '0902222333', 'CUSTOMER', 'ACTIVE', 'LOCAL', NULL),
-(5, 'customer3@tdtu.edu.vn', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Lê Hoàng Nam (Sinh viên TDTU)', '0903333444', 'CUSTOMER', 'ACTIVE', 'LOCAL', NULL),
-(6, 'organizer@gmail.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Công ty Sự Kiện TDTU', '0918888999', 'ORGANIZER', 'ACTIVE', 'LOCAL', NULL),
-(7, 'staff@gmail.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Phạm Minh Quân', '0987654321', 'STAFF', 'ACTIVE', 'LOCAL', 6),
-(8, 'staff1@gmail.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Nguyễn Văn Soát Vé 1', '0981112233', 'STAFF', 'ACTIVE', 'LOCAL', 6),
-(9, 'pending_org@gmail.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Công ty Tổ chức Giải trí Trẻ', '0912345678', 'CUSTOMER', 'PENDING_APPROVAL', 'LOCAL', NULL);
+INSERT INTO `users` (`id`, `email`, `password_hash`, `full_name`, `phone`, `role`, `status`, `auth_provider`) VALUES
+(1, 'admin', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Quản Trị Viên Hệ Thống', '0999999999', 'ADMIN', 'ACTIVE', 'LOCAL'),
+(2, 'admin@platform.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Platform Administrator', '0999999999', 'ADMIN', 'ACTIVE', 'LOCAL'),
+(3, 'customer1@gmail.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Nguyễn Văn An', '0901111222', 'CUSTOMER', 'ACTIVE', 'LOCAL'),
+(4, 'customer2@gmail.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Trần Thị Bích', '0902222333', 'CUSTOMER', 'ACTIVE', 'LOCAL'),
+(5, 'customer3@tdtu.edu.vn', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Lê Hoàng Nam (Sinh viên TDTU)', '0903333444', 'CUSTOMER', 'ACTIVE', 'LOCAL'),
+(6, 'organizer@gmail.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Công ty Sự Kiện TDTU', '0918888999', 'ORGANIZER', 'ACTIVE', 'LOCAL'),
+(7, 'staff@org-6.staff.local', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Phạm Minh Quân', '0987654321', 'STAFF', 'ACTIVE', 'LOCAL'),
+(8, 'staff1@org-6.staff.local', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Nguyễn Văn Soát Vé 1', '0981112233', 'STAFF', 'ACTIVE', 'LOCAL'),
+(9, 'pending_org@gmail.com', '$2b$10$9wE.I6uLrQ.xrM3aKVkg3uxp6KgU/cRcpR/2PItJcoZEEZ2OAEGOy', 'Công ty Tổ chức Giải trí Trẻ', '0912345678', 'CUSTOMER', 'PENDING_APPROVAL', 'LOCAL');
 
 INSERT INTO `organizer_profiles` (`user_id`, `organization_name`, `tax_code`, `contact_phone`, `business_license_url`, `approval_status`, `approved_by_admin_id`, `approved_at`) VALUES
 (6, 'Công ty TNHH Tổ Chức Sự Kiện TDTU', '0312345678', '0918888999', 'https://example.com/giay-phep-tdtu.pdf', 'APPROVED', 1, NOW()),
 (9, 'Công ty Cổ phần Giải trí Trẻ Việt Nam', '0398765432', '0912345678', 'https://example.com/giay-phep-tre.pdf', 'PENDING', NULL, NULL);
+
+INSERT INTO `staff_profiles` (`user_id`, `organizer_id`, `username`) VALUES
+(7, 6, 'staff'),
+(8, 6, 'staff1');
 
 INSERT INTO `event_staff_assignments` (`id`, `event_id`, `event_title`, `staff_user_id`, `assigned_by_organizer_id`, `staff_role_title`, `permissions`, `is_active`) VALUES
 (1, 1, 'TDTU Music Festival 2027', 7, 6, 'Nhân viên Soát vé Cổng A', '["CHECKIN", "VIEW_ATTENDEES"]', 1),
